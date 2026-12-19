@@ -1,1 +1,0 @@
-{"name": "fin_C_s0", "arm": "jepa", "optimizer": "adamw", "lr": 3e-05, "pred_warmup_lr": 0.0001, "var_gamma": "init", "rep": "mean", "notes": "final C candidate (current dev-best C: it4_C_adamw3e-5_ginit_mean), seed 0", "seed": 0}

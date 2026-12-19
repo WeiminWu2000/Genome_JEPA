@@ -163,3 +163,12 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def load_reward(path, device='cuda'):
+    """Load the in-loop scorer. Returns (callable s -> np.ndarray, kind)."""
+    ck = torch.load(path, map_location=device, weights_only=True)
+    m = RewardCNN().to(device)
+    m.load_state_dict(ck['state'])
+    m.eval().requires_grad_(False)
+    return (lambda s, device=device: predict_cnn(m, s, device=device)), ck['kind']

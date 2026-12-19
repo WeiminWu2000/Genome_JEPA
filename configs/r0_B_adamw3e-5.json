@@ -1,1 +1,0 @@
-{"name":"r0_B_adamw3e-5","arm":"ntp","optimizer":"adamw","lr":3e-5,"notes":"round0 NTP baseline, AdamW higher LR"}

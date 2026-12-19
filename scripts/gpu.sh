@@ -4,7 +4,7 @@
 #
 #   GPU=0 bash scripts/gpu.sh src/screen_judge.py --runs runs_final/f1_* --out results/design/f1_dev.json
 #   GPU=1 bash scripts/gpu.sh src/design_metrics.py --runs runs_final/f1_A_s0 --out results/design/own_f1.json
-#   GPU=2 bash scripts/gpu.sh src/evaluate.py --ckpt runs/fin_C_s0/ckpt_500000000.pt
+#   GPU=2 bash scripts/gpu.sh src/drakes_eval.py --runs 'runs_final/f1_*' --out results/design/drakes_f1.json
 #
 # src/drakes_eval.py additionally needs the vendored gReLU/Enformer stack, which this adds to
 # PYTHONPATH if present. Detach a long run with:  setsid nohup bash scripts/gpu.sh ... &

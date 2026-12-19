@@ -1,1 +1,0 @@
-{"name":"r0_C_adamw1e-5_paper","arm":"jepa","optimizer":"adamw","lr":1e-5,"pred_warmup_lr":1e-4,"notes":"round0 paper losses with optimizer matched to B AdamW 1e-5"}

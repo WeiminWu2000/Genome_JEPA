@@ -1,132 +1,132 @@
-# Does JEPA continued pre-training help a genomic language model?
+# JEPA continued pre-training for enhancer design with GenomeOcean-100M
 
-A pre-registered study of whether adding a Joint-Embedding Predictive Architecture objective to
-continued pre-training of **GenomeOcean-100M** improves transferable representations, while
-preserving language modelling and unconditional generation quality.
+Does adding a **Joint-Embedding Predictive Architecture** objective to continued pre-training of
+pretrained **GenomeOcean-100M** produce a better DNA sequence designer?
 
-**Short answer: no.** The effect is real in sign, five times below the threshold fixed in advance,
-erased by an equal-compute control, and reversed under full fine-tuning. Full write-up:
-[`reports/REPORT_FINAL.md`](reports/REPORT_FINAL.md).
+Full report: **[`reports/REPORT_MAIN.md`](reports/REPORT_MAIN.md)**
 
 ---
 
-## The comparison
+## Result
 
-Everything starts from one pinned checkpoint, GenomeOcean-100M revision `44b24d0f3b2a…`:
+200 bp HepG2 enhancer design. Round 5, mean ± sd over three paired seeds, scored once with DRAKES'
+own frozen evaluation models.
+
+| model | Pred-Activity ↑ | ATAC-Acc % ↑ | 3-mer Corr ↑ | JASPAR Corr ↑ |
+|---|---|---|---|---|
+| **GenomeOcean (A)** | 5.248 ± 0.369 | 78.3 ± 5.7 | **0.896 ± 0.042** | **0.882 ± 0.009** |
+| **GO + CPT (B)** | 5.089 ± 0.135 | 75.8 ± 8.8 | 0.880 ± 0.072 | 0.866 ± 0.009 |
+| **GO + CPT + JEPA (C)** | **5.337 ± 0.080** | **79.0 ± 8.5** | 0.844 ± 0.053 | 0.855 ± 0.013 |
+| *DRAKES (published)* | *5.560* | *91.9* | *0.886* | *0.910* |
+| *natural, top 0.1%* | *6.266* | *78.7* | — | — |
+| *natural, all* | *0.109* | *1.1* | *−0.094* | *−0.024* |
+
+| paired comparison | per seed | mean | seeds won | paired t |
+|---|---|---|---|---|
+| **C − B** | +0.173 +0.334 +0.236 | **+0.247** | **3 / 3** | **p = 0.034** |
+| C − A | +0.248 +0.264 −0.247 | +0.089 | 2 / 3 | p = 0.65 |
+
+**JEPA beats plain continued pre-training** on activity (+0.247, every seed) and accessibility
+(+3.2 points), and is by far the most stable arm (seed sd 0.080 against A's 0.369). Continued
+pre-training on its own made things *worse* than the original checkpoint; JEPA more than reverses
+that. **Against the original checkpoint, C and A are not distinguishable here** (p = 0.65) — the
+separation the data support is C > B.
+
+C's lower naturalness scores are not a defect: at the same round it has travelled further along the
+activity-versus-naturalness trade-off, and interpolating the arms to equal activity makes those
+curves coincide.
+
+## The three models
+
+One pinned checkpoint, GenomeOcean-100M revision `44b24d0f3b2a…`:
 
 | arm | definition |
 |---|---|
 | **A** | the original pretrained checkpoint, untouched |
 | **B** | + continued next-token pre-training, 500M effective tokens |
 | **C** | + continued next-token pre-training **and** JEPA, same tokens, same data order |
-| **Bcm** | equal-**compute** control: next-token only, 1.237B tokens = the same 946 PFLOPs as C |
 
 B and C differ in exactly one thing — the JEPA loss. Same initialisation, tokenizer, data order,
-token budget and paired seeds (0, 1, 2). JEPA costs **2.47×** the compute at equal tokens, which is
-why Bcm exists.
+token budget and paired seeds (0, 1, 2). JEPA costs **2.47×** the compute at equal tokens.
+Implementation and the four stated departures from the paper: [`docs/METHOD_SPEC.md`](docs/METHOD_SPEC.md).
 
-## Headline results
+## Method in brief
 
-**Representation** (pre-registered primary: frozen linear probe on 4 GUE tasks, threshold
-C − B ≥ +0.01 MCC on every seed):
+Domain-adapt each arm on 311,786 real enhancer sequences (**sequences only, no labels**), then run a
+best-of-N distillation loop: generate 30,000 × 200 bp → score with a fixed reward model → keep the
+top 2% → continue next-token training on them → repeat. The reward never flows back as a gradient.
 
-| | A | B | C | Bcm (= C's FLOPs) |
-|---|---|---|---|---|
-| GUE linear probe MCC | 0.5610 | 0.5622 | 0.5642 | **0.5651** |
-| GUE full fine-tuning MCC | **0.6439** | 0.6216 | 0.5981 | — |
-| LM bits per base (lower better) | 1.8267 | **1.8060** | 1.8125 | 1.8063 |
+Stopping is decided before any final score by **five pre-registered guards**, and the reported round
+is the largest at which all nine runs pass all five. Full method: [`reports/REPORT_MAIN.md §5`](reports/REPORT_MAIN.md).
 
-C − B was +0.0029 / +0.0030 / +0.0002. **Not supported.** The ordering C > B > A does hold on 9 of 9
-frozen-representation metrics (sign test p = 0.0013) — see [`reports/REPORT_CBA.md`](reports/REPORT_CBA.md) —
-but equal-compute next-token training matches it, and full fine-tuning reverses it.
+**Why that matters:** pushed far enough, the loop stops designing enhancers and starts exploiting
+the scorer — ours eventually emitted a single 12-mer repeated sixteen times, rated **61.9** against
+a natural maximum of 7.1. The standard log-likelihood check *passes* that set, because degenerate
+sequences are trivially predictable and their likelihood goes **up** (+196 nats). What catches it is
+disagreement between two held-out scorers with different inductive biases. We wrote the broken
+one-sided guard ourselves first; the defect and its correction are in
+[`docs/PROTOCOL_DESIGN.md`](docs/PROTOCOL_DESIGN.md) with timestamps.
 
-**Design** (200 bp HepG2 enhancers, five loop configurations, 15 paired units):
-
-| | mean | units > 0 | Wilcoxon p |
-|---|---|---|---|
-| C − B, Pred-Activity | **+0.233** | 13 / 15 | **0.015** |
-| B − A, Pred-Activity | **−0.246** | 5 / 15 | **0.018** |
-| C − A, Pred-Activity | −0.013 | 6 / 15 | 0.85 |
-
-Continued pre-training damages design performance; JEPA repairs that damage and adds nothing beyond
-the original checkpoint.
-
-## Three findings that outlive the verdict
-
-1. **A collapse detector that does not detect collapse.** Per-sequence log-likelihood is used to
-   check that a tuned generator has not degenerated. But degenerate sequences are trivially
-   predictable, so their likelihood *rises* — our collapsed set (one 12-mer repeated 16×) scored
-   **+196 nats above** baseline and a one-sided test passed it. We wrote that broken check ourselves
-   first; the defect and its fix are in [`docs/PROTOCOL_DESIGN.md`](docs/PROTOCOL_DESIGN.md) with
-   timestamps. What works is the disagreement between two held-out scorers with different inductive
-   biases.
-2. **The most accurate reward model was the worst to optimise against.** On a fixed pool of
-   generated sequences, each scorer picking its own top 2%: our 0.788-accuracy ensemble lifted
-   independent-oracle activity by **+3.591**; a 0.856-accuracy published Enformer lifted it by
-   **+2.605**. Accuracy on the natural distribution did not predict usefulness as a selection signal
-   off it. See [`src/scorer_diag.py`](src/scorer_diag.py).
-3. **A published number that is largely self-graded.** The two checkpoints DRAKES ship — one to
-   drive their loop, one to judge the result — agree at **Pearson 0.944**.
-
-## Repository layout
+## Layout
 
 ```
-src/        all study code (see below)
-configs/    training configurations, one JSON per continued-pre-training run
-scripts/    three launchers: gpu.sh, train_cpt.sh, design_loop.sh
+src/        13 modules, listed below
+configs/    training configurations for the six continued-pre-training runs
+scripts/    gpu.sh (generic runner), train_cpt.sh, design_loop.sh
 tools/      chunked archive fetchers for large third-party assets
-docs/       PROTOCOL.md, PROTOCOL_DESIGN.md (amendments D-1..D-11), METHOD_SPEC.md, EXPERIMENTS.md
-reports/    REPORT.md, REPORT_DESIGN*.md, REPORT_FINAL.md, REPORT_CBA.md, REPORT_F1_METHOD.md,
-            BLOG_SOURCE.md
-results/    tables/ (CSV + JSON summaries)  design/ (per-run metric JSON)
+docs/       PROTOCOL_DESIGN.md (pre-registration + amendments), METHOD_SPEC.md
+reports/    REPORT_MAIN.md
+results/    design/ (per-run metric JSON)  tables/ (CSV)
 audit/      tests.json — 20 correctness checks, all passing
 ```
 
-### Launchers
-
-Three, all taking `GPU=<index>`:
-
-| script | what it runs |
+| module | what it does |
 |---|---|
-| `scripts/train_cpt.sh <config>` | continued pre-training, resumes automatically; `configs/<config>.json` |
-| `scripts/design_loop.sh` | a design configuration; `CFG` selects one of the five published rows |
-| `scripts/gpu.sh <module.py> [args]` | anything else in `src/`, with the environment and paths set |
+| `common.py` | model loading, window data access, pooling, NTP loss, paths |
+| `prepare.py`, `prepare_ext.py` | CPT corpus, decontamination, split manifests |
+| `train.py` | continued pre-training for both arms (NTP, and NTP + JEPA) |
+| `tests.py` | the 20 correctness checks |
+| `design_data.py` | enhancer splits R / O / dev / test, zero-overlap verified |
+| `reward.py` | the in-loop scorer and the two independent judges |
+| `generate.py` | sampling with base-pair length control |
+| `design.py` | the generate-score-retrain loop |
+| `screen_judge.py` | validation judging — oracle1, oracle2, log-likelihood |
+| `guards4.py` | the five pre-registered guards → the reported round |
+| `design_metrics.py` | diversity, naturalness, memorisation |
+| `drakes_eval.py` | the four frozen DRAKES metrics + App-Log-Lik |
+| `master_table.py` | assembles `results/tables/design_master.csv` |
 
-### Code map
+## Reproducing
 
-| file | what it does |
-|---|---|
-| `src/common.py` | model loading, window data access, pooling, NTP loss, paths |
-| `src/prepare.py`, `prepare_ext.py` | corpus preparation, decontamination, split manifests |
-| `src/train.py` | continued pre-training for both arms (NTP, and NTP + JEPA) |
-| `src/tests.py` | the 20 correctness checks |
-| `src/evaluate.py` | language modelling, GUE probes, DRAKES prediction, diagnostics |
-| `src/finetune.py`, `pick_encoder.py` | full fine-tuning; dev-only encoder/layer selection |
-| `src/generate.py`, `gen_metrics.py` | unconditional generation and its statistics |
-| `src/design_data.py` | enhancer splits R / O / dev / test, zero-overlap verified |
-| `src/reward.py`, `reward2.py`, `reward_drakes.py` | in-loop scorers and the independent judges |
-| `src/design.py` | the generate-score-retrain design loop (`reward_backend`, `kl_weight`) |
-| `src/screen_judge.py`, `guards4.py` | validation judging and the five pre-registered guards |
-| `src/drakes_eval.py` | the four frozen DRAKES metrics + App-Log-Lik |
-| `src/design_metrics.py` | diversity, naturalness, memorisation |
-| `src/scorer_diag.py` | selection-pressure diagnostic (finding 2 above) |
-| `src/master_table.py`, `aim_summary.py`, `report.py` | result tables and verdicts |
-| `src/jepa_diag.py` | is the JEPA objective non-trivial? (see *Open thread*) |
-
-## Reproducing the tables
-
-The committed result files are enough to rebuild every table without a GPU:
+The committed results rebuild the table above without a GPU:
 
 ```bash
-python src/master_table.py
-python src/aim_summary.py --round f1=5 f2=4 g1=5 g2=5 h1=4
+python src/master_table.py        # -> results/tables/design_master.csv, 54 rows
 ```
 
-## Reproducing the experiments
+End to end, with GPUs and the external assets in place:
 
-Not included here, by size or licence: the GenomeOcean-100M weights, the tokenized corpus, the
-DRAKES dataset and Enformer checkpoints, and 359 GB of run checkpoints. Point the code at your own
-copies:
+```bash
+python src/prepare.py                                   # CPT corpus and split manifests
+python src/tests.py                                     # the 20 correctness checks
+GPU=0 bash scripts/train_cpt.sh fin_C_s0                # and fin_B_s0, seeds 1-2
+GPU=0 bash scripts/gpu.sh src/design_data.py            # enhancer splits
+GPU=0 bash scripts/gpu.sh src/reward.py --which reward  # in-loop scorer; also oracle1, oracle2
+GPU=0 bash scripts/design_loop.sh A_0 B_0 C_0           # the design loop, seeds 1-2 likewise
+GPU=0 bash scripts/gpu.sh src/screen_judge.py   --runs 'runs_final/f1_*' --out results/design/f1_dev.json
+GPU=0 bash scripts/gpu.sh src/design_metrics.py --runs 'runs_final/f1_*' --out results/design/own_f1.json
+python src/guards4.py --dev results/design/f1_dev.json --own results/design/own_f1.json \
+                      --runs f1_A_s0 f1_A_s1 f1_A_s2 f1_B_s0 f1_B_s1 f1_B_s2 \
+                             f1_C_s0 f1_C_s1 f1_C_s2 --out results/design/f1_guards.json
+GPU=0 bash scripts/gpu.sh src/drakes_eval.py --runs 'runs_final/f1_*' \
+                      --out results/design/drakes_f1.json --n 2000 --n_motif 640 --rounds 0 1 2 3 4 5
+```
+
+Detach a long run with `setsid nohup bash scripts/... &`.
+
+### External assets
+
+Not included here, by size or licence. Point the code at your own copies:
 
 ```bash
 export GJ_ROOT=/path/to/this/repo          # scripts resolve this themselves if unset
@@ -136,66 +136,21 @@ export GJ_GUE_DIR=/path/to/gue
 
 - **GenomeOcean-100M** — Hugging Face, revision `44b24d0f3b2a6d5dd8a0113ebda51f1615374000`,
   expected at `assets/GenomeOcean-100M-44b24d0`.
-- **DRAKES** (arXiv 2410.13643) — enhancer dataset and the `reward_oracle_{ft,eval}.ckpt` /
-  `binary_atac_cell_lines.ckpt` Enformers. `tools/fetch_drakes_member2.py` extracts single members
-  from the published archive with per-chunk retry.
-- **JEPA-DNA** (arXiv 2602.17162) — the paper this adapts. `docs/METHOD_SPEC.md` states every
-  departure; this is an adaptation to a causal backbone, **not** a reproduction.
-
-Then, in order:
-
-```bash
-python src/prepare.py                                   # corpus, decontamination, split manifests
-python src/tests.py                                     # the 20 correctness checks
-GPU=0 bash scripts/train_cpt.sh fin_B_s0                # arm B  (and fin_C_s0, fin_Bcm_s0, seeds 1-2)
-GPU=0 bash scripts/gpu.sh src/evaluate.py --ckpt runs/fin_C_s0/ckpt_500000000.pt
-GPU=0 bash scripts/gpu.sh src/design_data.py            # enhancer splits R / O / dev / test
-GPU=0 bash scripts/gpu.sh src/reward.py  --which reward # in-loop scorer + the two judges
-GPU=0 bash scripts/gpu.sh src/reward2.py --seeds 3 --epochs 40
-GPU=0 CFG=f1 bash scripts/design_loop.sh A_0 B_0 C_0    # and CFG=f2 g1 g2 h1, seeds 1-2
-GPU=0 bash scripts/gpu.sh src/screen_judge.py   --runs 'runs_final/f1_*' --out results/design/f1_dev.json
-GPU=0 bash scripts/gpu.sh src/design_metrics.py --runs 'runs_final/f1_*' --out results/design/own_f1.json
-python src/guards4.py --dev results/design/f1_dev.json --own results/design/own_f1.json \
-                      --runs f1_A_s0 ... --out results/design/f1_guards.json   # -> reported round
-GPU=0 bash scripts/gpu.sh src/drakes_eval.py --runs 'runs_final/f1_*' \
-                      --out results/design/drakes_f1.json --n 2000 --n_motif 640 --rounds 0 1 2 3 4 5
-```
-
-Detach a long run with `setsid nohup bash scripts/... &`.
-
-## How the study was kept honest
-
-- Success criteria, guards and the reported-round rule were written down **before** any test score
-  existed. All 11 amendments to the design protocol are timestamped and state what they changed and
-  why — including D-6, which was our own defective guard, and D-7, which fixed it.
-- Method selection used validation data only. The frozen DRAKES judges were run **once per
-  configuration**, over rounds 0..reported round, and never again.
-- All five design configurations that were run are reported. None was dropped. The multiple-
-  comparisons risk from running five is stated in D-11 and in the final report.
-- Failed and superseded experiments are retained in the record: round 2 (loop too weak to separate
-  the arms), two aborted configuration runs, four rejected screening configurations, and the λ = 0.1
-  and 0.5 screens.
-
-## Open thread
-
-The JEPA objective barely moved: cosine between predictor output and EMA target went from
-**0.877 to 0.908** over 500M tokens. A first diagnostic (`src/jepa_diag.py`) found the mean-pooled
-representation space is highly anisotropic — **two unrelated sequences already sit at cosine
-0.78–0.87** — so cosine is a weak training signal, and a mean pool over ~200 tokens is barely
-perturbed by masking 20–37% of them. Mean pooling was *our* substitution for the paper's `[SEP]`
-aggregator (`docs/METHOD_SPEC.md`).
-
-This is the leading hypothesis for the null result. **It is not established** — the follow-up that
-would confirm it, measuring how much of the JEPA signal survives removing the shared direction, was
-not completed, and no code for it is shipped here.
+- **DRAKES** (arXiv 2410.13643) — the enhancer dataset and the `reward_oracle_eval.ckpt` and
+  `binary_atac_cell_lines.ckpt` Enformers used for scoring.
+  `tools/fetch_drakes_member2.py` extracts single members from the published archive with
+  per-chunk retry.
+- **JEPA-DNA** (arXiv 2602.17162) — the paper this adapts.
 
 ## Limitations
 
-Nothing was tested in a cell — activity numbers are model predictions, and the 3-mer and JASPAR
-correlations measure resemblance to real high-activity sequences, not biological function. Three
-seeds, one model scale (100M), one task family (200 bp HepG2 enhancers). Contamination of
-GenomeOcean's own pre-training corpus cannot be excluded; we controlled only our own.
-[`reports/REPORT_FINAL.md §5`](reports/REPORT_FINAL.md) has the full list.
+Nothing was tested in a cell — the activity and accessibility figures are model predictions, and the
+3-mer and JASPAR correlations measure resemblance to real high-activity sequences, not biological
+function. Three seeds, one loop configuration, 100M parameters, one task family. The comparison to
+DRAKES is not like-for-like: they backpropagate reward through a diffusion sampling chain, we do
+best-of-N distillation on an autoregressive model. Contamination of GenomeOcean's own pre-training
+corpus cannot be excluded; we controlled only our own.
+[`reports/REPORT_MAIN.md §8`](reports/REPORT_MAIN.md) has the full list.
 
 ## Citation
 

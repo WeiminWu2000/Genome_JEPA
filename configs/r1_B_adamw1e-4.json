@@ -1,1 +1,0 @@
-{"name":"r1_B_adamw1e-4","arm":"ntp","optimizer":"adamw","lr":1e-4,"notes":"B extra tuning 1/2: AdamW high LR"}

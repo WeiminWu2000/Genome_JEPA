@@ -1,1 +1,0 @@
-{"name":"it2_C_adamw3e-5_ginit","arm":"jepa","optimizer":"adamw","lr":3e-5,"pred_warmup_lr":1e-4,"var_gamma":"init","notes":"It-2: base for iterations, LR matched to best round-0 B (AdamW 3e-5)"}

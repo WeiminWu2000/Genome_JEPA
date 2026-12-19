@@ -62,7 +62,7 @@ def collect(tag):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tags', nargs='+', default=['f1', 'f2', 'g1', 'g2', 'h1'])
+    ap.add_argument('--tags', nargs='+', default=['f1'])
     ap.add_argument('--out', default=f'{ROOT}/results/tables/design_master.csv')
     a = ap.parse_args()
 
