@@ -1,4 +1,4 @@
-# JEPA continued pre-training for enhancer design with GenomeOcean-100M
+# Genome-JEPA: Can JEPA improve DNA sequence design?
 
 Does adding a **Joint-Embedding Predictive Architecture** objective to continued pre-training of
 pretrained **GenomeOcean-100M** produce a better DNA sequence designer?
