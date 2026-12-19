@@ -1,0 +1,112 @@
+{
+ "tokenizer_vocab_matches_embedding": {
+  "ok": true,
+  "vocab": 4096,
+  "emb": 4096
+ },
+ "special_ids": {
+  "ok": true,
+  "specials": {
+   "[UNK]": 0,
+   "[CLS]": 1,
+   "[SEP]": 2,
+   "[PAD]": 3,
+   "[MASK]": 4
+  }
+ },
+ "tokenize_roundtrip": {
+  "ok": true
+ },
+ "window_format": {
+  "ok": true,
+  "lengths": [
+   205,
+   211,
+   210,
+   212,
+   209,
+   208,
+   206,
+   203
+  ]
+ },
+ "ntp_no_future_access": {
+  "ok": true,
+  "max_diff": 0.0
+ },
+ "right_padding_exact_without_mask": {
+  "ok": true,
+  "max_diff": 0.0
+ },
+ "position_ids_default": {
+  "ok": true
+ },
+ "ntp_loss_padding_free": {
+  "ok": true,
+  "loss": 10374.73046875
+ },
+ "pooling_padding_free": {
+  "ok": true
+ },
+ "layer_hooks": {
+  "ok": true
+ },
+ "mask_excludes_cls_sep_padding": {
+  "ok": true,
+  "mask_frac": 0.1979418843984604,
+  "params": [
+   2,
+   0.1,
+   0.3
+  ]
+ },
+ "context_blind_to_targets": {
+  "ok": true
+ },
+ "predictor_remask": {
+  "ok": true
+ },
+ "predictor_padding_free": {
+  "ok": true
+ },
+ "target_no_grad_and_ema": {
+  "ok": true,
+  "ema_m": 0.996,
+  "losses": {
+   "jepa": 1.0226573646068573,
+   "mask_frac": 0.18735245242714882,
+   "var_enc": 0.9392005801200867,
+   "var_pred": 0.890679344534874,
+   "cov": 2.9911576575614163e-06,
+   "std_enc": 0.06089947000145912,
+   "std_pred": 0.10942068882286549,
+   "std_tgt": 0.04503051470965147,
+   "cos_raw": -0.022657341323792934,
+   "ntp": 6.204452273541501,
+   "grad_norm": 57.999298095703125,
+   "lr": 6e-06,
+   "ema_m": 0.996
+  }
+ },
+ "all_backbone_params_updated": {
+  "ok": true
+ },
+ "pred_phase_freezes_backbone": {
+  "ok": true
+ },
+ "no_downstream_data_in_trainer": {
+  "ok": true
+ },
+ "resume_equals_continuous_ntp": {
+  "ok": true,
+  "max_param_diff": 0.0,
+  "max_loss_diff": 0.0,
+  "steps": 8
+ },
+ "resume_equals_continuous_jepa": {
+  "ok": true,
+  "max_param_diff": 3.896839916706085e-05,
+  "max_loss_diff": 0.0008854954167452078,
+  "steps": 8
+ }
+}

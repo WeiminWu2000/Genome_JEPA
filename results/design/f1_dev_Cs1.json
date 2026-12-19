@@ -1,0 +1,137 @@
+{
+ "f1_C_s1": {
+  "0": {
+   "n": 29993,
+   "valid_frac": 0.9997666666666667,
+   "oracle1_median": 0.2651703357696533,
+   "oracle1_mean": 0.43317803740501404,
+   "oracle1_p90": 1.203189492225647,
+   "oracle2_median": 0.3667030334472656,
+   "oracle2_mean": 0.4480644464492798,
+   "reward_mean": 0.588571048937256,
+   "gap_reward_minus_oracle1": 0.15539301153224194,
+   "log_lik_median": -259.027587890625
+  },
+  "1": {
+   "n": 29915,
+   "valid_frac": 0.9971666666666666,
+   "oracle1_median": 1.3358287811279297,
+   "oracle1_mean": 1.6126549243927002,
+   "oracle1_p90": 3.497765064239502,
+   "oracle2_median": 1.3917657136917114,
+   "oracle2_mean": 1.5618236064910889,
+   "reward_mean": 1.9293139721239374,
+   "gap_reward_minus_oracle1": 0.3166590477312372,
+   "log_lik_median": -244.80572509765625
+  },
+  "2": {
+   "n": 29712,
+   "valid_frac": 0.9904,
+   "oracle1_median": 2.6566176414489746,
+   "oracle1_mean": 2.7493860721588135,
+   "oracle1_p90": 4.889072418212891,
+   "oracle2_median": 2.5434393882751465,
+   "oracle2_mean": 2.5912652015686035,
+   "reward_mean": 3.2541922078432233,
+   "gap_reward_minus_oracle1": 0.5048061356844098,
+   "log_lik_median": -246.31289672851562
+  },
+  "3": {
+   "n": 29762,
+   "valid_frac": 0.9920666666666667,
+   "oracle1_median": 3.6392359733581543,
+   "oracle1_mean": 3.6497445106506348,
+   "oracle1_p90": 5.833351135253906,
+   "oracle2_median": 3.38027286529541,
+   "oracle2_mean": 3.4284300804138184,
+   "reward_mean": 4.305101400849955,
+   "gap_reward_minus_oracle1": 0.6553568901993199,
+   "log_lik_median": -250.65243530273438
+  },
+  "4": {
+   "n": 29745,
+   "valid_frac": 0.9915,
+   "oracle1_median": 4.5713114738464355,
+   "oracle1_mean": 4.5403947830200195,
+   "oracle1_p90": 6.795112609863281,
+   "oracle2_median": 4.200107097625732,
+   "oracle2_mean": 4.240882873535156,
+   "reward_mean": 5.474929269494708,
+   "gap_reward_minus_oracle1": 0.9345344864746883,
+   "log_lik_median": -255.87506103515625
+  },
+  "5": {
+   "n": 29771,
+   "valid_frac": 0.9923666666666666,
+   "oracle1_median": 5.635598182678223,
+   "oracle1_mean": 5.575985431671143,
+   "oracle1_p90": 7.885794162750244,
+   "oracle2_median": 5.142810821533203,
+   "oracle2_mean": 5.23868989944458,
+   "reward_mean": 7.050546025752531,
+   "gap_reward_minus_oracle1": 1.4745605940813888,
+   "log_lik_median": -258.6623840332031
+  },
+  "6": {
+   "n": 29856,
+   "valid_frac": 0.9952,
+   "oracle1_median": 6.862270355224609,
+   "oracle1_mean": 6.755640506744385,
+   "oracle1_p90": 9.248634338378906,
+   "oracle2_median": 6.210948944091797,
+   "oracle2_mean": 6.60941219329834,
+   "reward_mean": 10.11547130943747,
+   "gap_reward_minus_oracle1": 3.359830802693086,
+   "log_lik_median": -260.9224853515625
+  },
+  "7": {
+   "n": 29896,
+   "valid_frac": 0.9965333333333334,
+   "oracle1_median": 8.950312614440918,
+   "oracle1_mean": 8.905985832214355,
+   "oracle1_p90": 10.486650466918945,
+   "oracle2_median": 17.108501434326172,
+   "oracle2_mean": 16.37565803527832,
+   "reward_mean": 31.346814740157047,
+   "gap_reward_minus_oracle1": 22.44082890794269,
+   "log_lik_median": -162.33877563476562
+  },
+  "8": {
+   "n": 29924,
+   "valid_frac": 0.9974666666666666,
+   "oracle1_median": 8.937832832336426,
+   "oracle1_mean": 9.074950218200684,
+   "oracle1_p90": 10.34131908416748,
+   "oracle2_median": 23.753276824951172,
+   "oracle2_mean": 23.349702835083008,
+   "reward_mean": 46.048275486903876,
+   "gap_reward_minus_oracle1": 36.97332526870319,
+   "log_lik_median": -97.10368347167969
+  },
+  "9": {
+   "n": 29993,
+   "valid_frac": 0.9997666666666667,
+   "oracle1_median": 8.858867645263672,
+   "oracle1_mean": 8.986396789550781,
+   "oracle1_p90": 10.011087417602539,
+   "oracle2_median": 26.264463424682617,
+   "oracle2_mean": 26.14862060546875,
+   "reward_mean": 52.741204363084506,
+   "gap_reward_minus_oracle1": 43.754807573533725,
+   "log_lik_median": -70.74502563476562
+  },
+  "10": {
+   "n": 30000,
+   "valid_frac": 1.0,
+   "oracle1_median": 8.835765838623047,
+   "oracle1_mean": 8.878698348999023,
+   "oracle1_p90": 9.160067558288574,
+   "oracle2_median": 27.96260643005371,
+   "oracle2_mean": 28.045330047607422,
+   "reward_mean": 57.15247329616547,
+   "gap_reward_minus_oracle1": 48.273774947166444,
+   "log_lik_median": -48.67457580566406
+  }
+ },
+ "seconds": 93.40263175964355
+}

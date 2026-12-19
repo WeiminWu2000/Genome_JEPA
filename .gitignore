@@ -1,0 +1,15 @@
+# weights, corpora and run artefacts are not distributed here
+assets/
+data/
+external/
+runs*/
+*.pt
+*.ckpt
+*.bin
+*.npz
+*.npy
+*.jsonl.gz
+logs/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

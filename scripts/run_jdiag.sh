@@ -1,0 +1,7 @@
+#!/bin/bash
+source ~/.bashrc >/dev/null 2>&1 || true
+conda activate genome3 || exit 1
+set -uo pipefail
+cd "${GJ_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+export CUDA_VISIBLE_DEVICES=${GPU:?} OMP_NUM_THREADS=8
+python -u src/jepa_diag.py "$@"

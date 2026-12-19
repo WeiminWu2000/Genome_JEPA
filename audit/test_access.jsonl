@@ -1,0 +1,16 @@
+{"time": "2026-12-18T03:49:46", "ckpt": "A", "encoder": "online", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T03:57:04", "ckpt": "A", "encoder": "online", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T06:16:45", "ckpt": "runs/fin_B_s0/ckpt_500000000.pt", "encoder": "online", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T06:25:22", "ckpt": "runs/fin_B_s0/ckpt_500000000.pt", "encoder": "online", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T06:40:36", "ckpt": "runs/fin_B_s1/ckpt_500000000.pt", "encoder": "ema", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T06:48:03", "ckpt": "runs/fin_B_s1/ckpt_500000000.pt", "encoder": "ema", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T07:39:31", "ckpt": "runs/fin_B_s2/ckpt_500000000.pt", "encoder": "ema", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T07:47:28", "ckpt": "runs/fin_B_s2/ckpt_500000000.pt", "encoder": "ema", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T07:57:30", "ckpt": "runs/fin_C_s0/ckpt_500000000.pt", "encoder": "ema", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T08:03:19", "ckpt": "runs/fin_C_s0/ckpt_500000000.pt", "encoder": "ema", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T08:37:28", "ckpt": "runs/fin_C_s1/ckpt_500000000.pt", "encoder": "ema", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T08:43:22", "ckpt": "runs/fin_C_s1/ckpt_500000000.pt", "encoder": "ema", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T09:33:29", "ckpt": "runs/fin_Bcm_s0/ckpt_1237300000.pt", "encoder": "ema", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T09:39:14", "ckpt": "runs/fin_Bcm_s0/ckpt_1237300000.pt", "encoder": "ema", "kind": "finetune", "seed": 0}
+{"time": "2026-12-18T10:16:34", "ckpt": "runs/fin_C_s2/ckpt_500000000.pt", "encoder": "ema", "mlp": true, "fewshot": true}
+{"time": "2026-12-18T10:22:51", "ckpt": "runs/fin_C_s2/ckpt_500000000.pt", "encoder": "ema", "kind": "finetune", "seed": 0}
