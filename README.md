@@ -3,7 +3,6 @@
 Does adding a **Joint-Embedding Predictive Architecture** objective to continued pre-training of
 pretrained **GenomeOcean-100M** produce a better DNA sequence designer?
 
-Full report: **[`reports/REPORT_MAIN.md`](reports/REPORT_MAIN.md)**
 
 ---
 
@@ -38,7 +37,7 @@ curves coincide.
 
 ## The three models
 
-One pinned checkpoint, GenomeOcean-100M revision `44b24d0f3b2a…`:
+One pinned checkpoint, GenomeOcean-100M:
 
 | arm | definition |
 |---|---|
@@ -151,11 +150,3 @@ DRAKES is not like-for-like: they backpropagate reward through a diffusion sampl
 best-of-N distillation on an autoregressive model. Contamination of GenomeOcean's own pre-training
 corpus cannot be excluded; we controlled only our own.
 [`reports/REPORT_MAIN.md §8`](reports/REPORT_MAIN.md) has the full list.
-
-## Citation
-
-```
-JEPA-DNA            arXiv:2602.17162
-DRAKES              arXiv:2410.13643
-GenomeOcean-100M    https://huggingface.co/pGenomeOcean/GenomeOcean-100M
-```
