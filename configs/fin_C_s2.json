@@ -1,0 +1,1 @@
+{"name": "fin_C_s2", "arm": "jepa", "optimizer": "sgd", "lr": 5e-05, "pred_warmup_lr": 0.0001, "var_gamma": "init", "rep": "mean", "notes": "final C (dev-selected: it5_C_sgd5e-5_ginit_mean), seed 2", "seed": 2}

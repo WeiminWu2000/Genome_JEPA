@@ -1,0 +1,1 @@
+{"name":"r0_C_adamw1e-5_ginit","arm":"jepa","optimizer":"adamw","lr":1e-5,"pred_warmup_lr":1e-4,"var_gamma":"init","notes":"iteration 1 (run concurrently): VICReg threshold set to initial representation std; motivated by step-0 grad diagnostics (var grad 14x NTP grad, NTP loss rising)"}

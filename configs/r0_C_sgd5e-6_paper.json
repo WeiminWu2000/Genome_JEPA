@@ -1,0 +1,1 @@
+{"name":"r0_C_sgd5e-6_paper","arm":"jepa","optimizer":"sgd","lr":5e-6,"pred_warmup_lr":1e-5,"notes":"round0 paper-faithful JEPA-DNA losses+optimizer (gamma=1, w_var=25, w_cov=0.5, w_ntp=1 as official code)"}

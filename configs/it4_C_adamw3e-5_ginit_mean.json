@@ -1,0 +1,1 @@
+{"name":"it4_C_adamw3e-5_ginit_mean","arm":"jepa","optimizer":"adamw","lr":3e-5,"pred_warmup_lr":1e-4,"var_gamma":"init","rep":"mean","notes":"It-4: It-2 + mean-pooled sequence aggregator (paper alternative for mean-pooled backbones) instead of [SEP]"}

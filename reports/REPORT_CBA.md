@@ -192,7 +192,7 @@ Correctness audit: `audit/tests.json`, 20 checks, all pass.
 
 Reproduce the tables in this report:
 ```
-conda activate genome3; cd /scratch/vqc8153/genome_jepa/cpt
+conda activate genome3; cd $GJ_ROOT
 python -c "import pandas as pd; d=pd.read_csv('results/tables/selected_evals.csv'); \
 print(d[d.final.astype(str).str.lower().isin(['true','1'])].to_string())"
 ```

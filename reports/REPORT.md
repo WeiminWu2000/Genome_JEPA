@@ -1,6 +1,6 @@
 # Round 1 report — does JEPA continued pre-training improve GenomeOcean-100M?
 
-Study root `/scratch/vqc8153/genome_jepa/cpt`. Protocol frozen in `PROTOCOL.md` before any downstream score of a
+Study root `$GJ_ROOT`. Protocol frozen in `PROTOCOL.md` before any downstream score of a
 trained model existed; method in `METHOD_SPEC.md`; every run and every discarded iteration in `EXPERIMENTS.md`.
 Test splits were scored once per model, each access logged in `audit/test_access.jsonl`.
 

@@ -1,0 +1,1 @@
+{"name":"it3_C_adamw3e-5_ginit_bnorm","arm":"jepa","optimizer":"adamw","lr":3e-5,"pred_warmup_lr":1e-4,"var_gamma":"init","jepa_norm":"batch","notes":"It-3: It-2 + per-dimension batch standardisation of prediction and target before cosine (addresses degenerate [SEP] target, O-1)"}

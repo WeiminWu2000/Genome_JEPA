@@ -1,0 +1,1 @@
+{"name":"r0_B_sgd5e-6","arm":"ntp","optimizer":"sgd","lr":5e-6,"notes":"round0 NTP baseline with the paper optimizer (SGD m=0.9, peak 5e-6)"}

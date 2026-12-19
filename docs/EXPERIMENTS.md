@@ -1,8 +1,8 @@
 # Experiment manifest and iteration log (GenomeOcean-100M CPT: A / B / C)
 
-Study root: `/scratch/vqc8153/genome_jepa/cpt`. Old work in `/scratch/vqc8153/genome_jepa/{src,full,checkpoints,results}`
+Study root: `$GJ_ROOT`. Old work in `$GJ_ROOT/../{src,full,checkpoints,results}`
 (random-init GenomeOcean-style network, DNABERT-2 tokenizer) is **not** reused for any result here. Only the GUE CSVs
-in `/scratch/vqc8153/genome_jepa/data/*.csv` are read; their hashes are re-recorded in `data/sources.json`.
+in `$GJ_GUE_DIR/*.csv` are read; their hashes are re-recorded in `data/sources.json`.
 
 ## Entry points
 | Purpose | Command |
@@ -24,7 +24,7 @@ in `/scratch/vqc8153/genome_jepa/data/*.csv` are read; their hashes are re-recor
 ## Assets
 - Base model: `assets/GenomeOcean-100M-44b24d0` (HF `DOEJGI/GenomeOcean-100M`, revision `44b24d0f3b2a6d5dd8a0113ebda51f1615374000`;
   model.safetensors sha256 in `assets/sha256.txt`).
-- CPT corpus: `/scratch/vqc8153/diff_genome/dGenomeOcean/data/dnabert2/genomeocean-bpe-256-v1` (read-only; train_data sha256
+- CPT corpus: `$GJ_BPE_DIR` (read-only; train_data sha256
   `ea80d13d…ac67` as recorded by its fast_verification.json).
 - DRAKES / Gosai MPRA: `external/drakes/dataset.csv.gz` (sha256 `76e98147…0094`), extracted by HTTP range from the
   official DRAKES_data.zip (Dropbox link from the DRAKES/D-DOIT README). The DRAKES repository declares no license, so this

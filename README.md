@@ -72,14 +72,25 @@ the original checkpoint.
 
 ```
 src/        all study code (see below)
+configs/    training configurations, one JSON per continued-pre-training run
+scripts/    three launchers: gpu.sh, train_cpt.sh, design_loop.sh
 tools/      chunked archive fetchers for large third-party assets
-scripts/    launchers; resolve the repo root from $GJ_ROOT or their own location
 docs/       PROTOCOL.md, PROTOCOL_DESIGN.md (amendments D-1..D-11), METHOD_SPEC.md, EXPERIMENTS.md
 reports/    REPORT.md, REPORT_DESIGN*.md, REPORT_FINAL.md, REPORT_CBA.md, REPORT_F1_METHOD.md,
             BLOG_SOURCE.md
 results/    tables/ (CSV + JSON summaries)  design/ (per-run metric JSON)
 audit/      tests.json — 20 correctness checks, all passing
 ```
+
+### Launchers
+
+Three, all taking `GPU=<index>`:
+
+| script | what it runs |
+|---|---|
+| `scripts/train_cpt.sh <config>` | continued pre-training, resumes automatically; `configs/<config>.json` |
+| `scripts/design_loop.sh` | a design configuration; `CFG` selects one of the five published rows |
+| `scripts/gpu.sh <module.py> [args]` | anything else in `src/`, with the environment and paths set |
 
 ### Code map
 
@@ -101,7 +112,6 @@ audit/      tests.json — 20 correctness checks, all passing
 | `src/scorer_diag.py` | selection-pressure diagnostic (finding 2 above) |
 | `src/master_table.py`, `aim_summary.py`, `report.py` | result tables and verdicts |
 | `src/jepa_diag.py` | is the JEPA objective non-trivial? (see *Open thread*) |
-| `src/jepa_diag2.py` | **unfinished** — the centred-signal follow-up was started and stopped |
 
 ## Reproducing the tables
 
@@ -132,11 +142,26 @@ export GJ_GUE_DIR=/path/to/gue
 - **JEPA-DNA** (arXiv 2602.17162) — the paper this adapts. `docs/METHOD_SPEC.md` states every
   departure; this is an adaptation to a causal backbone, **not** a reproduction.
 
-Then, in order: `python src/prepare.py` → `python src/tests.py` → `scripts/run_train.sh` →
-`scripts/run_eval.sh` → the design scripts (`run_design.sh`, `run_final3.sh`, `run_final4.sh`,
-`run_final5.sh`) → `run_drakes_tag.sh <tag> <max_round>`.
+Then, in order:
 
-Every launcher takes `GPU=<index>` and detaches with `setsid nohup`.
+```bash
+python src/prepare.py                                   # corpus, decontamination, split manifests
+python src/tests.py                                     # the 20 correctness checks
+GPU=0 bash scripts/train_cpt.sh fin_B_s0                # arm B  (and fin_C_s0, fin_Bcm_s0, seeds 1-2)
+GPU=0 bash scripts/gpu.sh src/evaluate.py --ckpt runs/fin_C_s0/ckpt_500000000.pt
+GPU=0 bash scripts/gpu.sh src/design_data.py            # enhancer splits R / O / dev / test
+GPU=0 bash scripts/gpu.sh src/reward.py  --which reward # in-loop scorer + the two judges
+GPU=0 bash scripts/gpu.sh src/reward2.py --seeds 3 --epochs 40
+GPU=0 CFG=f1 bash scripts/design_loop.sh A_0 B_0 C_0    # and CFG=f2 g1 g2 h1, seeds 1-2
+GPU=0 bash scripts/gpu.sh src/screen_judge.py   --runs 'runs_final/f1_*' --out results/design/f1_dev.json
+GPU=0 bash scripts/gpu.sh src/design_metrics.py --runs 'runs_final/f1_*' --out results/design/own_f1.json
+python src/guards4.py --dev results/design/f1_dev.json --own results/design/own_f1.json \
+                      --runs f1_A_s0 ... --out results/design/f1_guards.json   # -> reported round
+GPU=0 bash scripts/gpu.sh src/drakes_eval.py --runs 'runs_final/f1_*' \
+                      --out results/design/drakes_f1.json --n 2000 --n_motif 640 --rounds 0 1 2 3 4 5
+```
+
+Detach a long run with `setsid nohup bash scripts/... &`.
 
 ## How the study was kept honest
 
@@ -160,8 +185,9 @@ representation space is highly anisotropic — **two unrelated sequences already
 perturbed by masking 20–37% of them. Mean pooling was *our* substitution for the paper's `[SEP]`
 aggregator (`docs/METHOD_SPEC.md`).
 
-This is the leading hypothesis for the null result. **It is not established**: the centred-signal
-measurement that would confirm it (`src/jepa_diag2.py`) was started and stopped.
+This is the leading hypothesis for the null result. **It is not established** — the follow-up that
+would confirm it, measuring how much of the JEPA signal survives removing the shared direction, was
+not completed, and no code for it is shipped here.
 
 ## Limitations
 

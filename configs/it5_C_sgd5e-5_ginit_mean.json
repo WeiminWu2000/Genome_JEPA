@@ -1,0 +1,1 @@
+{"name":"it5_C_sgd5e-5_ginit_mean","arm":"jepa","optimizer":"sgd","lr":5e-5,"pred_warmup_lr":1e-4,"var_gamma":"init","rep":"mean","notes":"It-5: It-4 with optimizer/LR matched to the selected B (SGD 5e-5); predictor warmup LR 2x main LR as in the paper"}

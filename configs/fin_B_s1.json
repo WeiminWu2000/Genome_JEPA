@@ -1,0 +1,1 @@
+{"name": "fin_B_s1", "arm": "ntp", "optimizer": "sgd", "lr": 5e-05, "notes": "final B (selected by dev rule at 50M: r1_B_sgd5e-5), seed 1", "seed": 1}
