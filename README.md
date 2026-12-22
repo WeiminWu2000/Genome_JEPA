@@ -35,6 +35,19 @@ C's lower naturalness scores are not a defect: at the same round it has travelle
 activity-versus-naturalness trade-off, and interpolating the arms to equal activity makes those
 curves coincide.
 
+### A stronger design loop is running (results not in yet)
+
+The loop above is limited by its in-loop scorer, not by its step size. A two-cell pilot
+(`docs/PROTOCOL_DESIGN.md`, D-13) replaced our own CNN scorer with the DRAKES fine-tuned activity
+model and raised selection pressure from 30,000 candidates / top 2% to 150,000 / top 0.4%. With the
+weak scorer, extra pressure bought faster *reward hacking* and the safeguards stopped the run at
+round 3; with the honest scorer the loop ran all ten rounds without ever tripping them.
+
+The full nine-run matrix at that setting (`d15`) is in progress. **Its frozen-judge numbers are not
+in this repository yet** — the DRAKES judge is run exactly once, at the reported round, after the
+matrix completes. The code, the pre-registration and the safeguards for it are all here; only the
+results are pending. Nothing in the table above depends on it.
+
 ## The three models
 
 One pinned checkpoint, GenomeOcean-100M:
@@ -71,7 +84,8 @@ one-sided guard ourselves first; the defect and its correction are in
 ```
 src/        13 modules, listed below
 configs/    training configurations for the six continued-pre-training runs
-scripts/    gpu.sh (generic runner), train_cpt.sh, design_loop.sh
+scripts/    gpu.sh (generic runner), train_cpt.sh, design_loop.sh,
+            design_loop_strong.sh, drakes_judge.sh, finalize_strong.sh
 tools/      chunked archive fetchers for large third-party assets
 docs/       PROTOCOL_DESIGN.md (pre-registration + amendments), METHOD_SPEC.md
 reports/    REPORT_MAIN.md
@@ -94,6 +108,10 @@ audit/      tests.json — 20 correctness checks, all passing
 | `design_metrics.py` | diversity, naturalness, memorisation |
 | `drakes_eval.py` | the four frozen DRAKES metrics + App-Log-Lik |
 | `master_table.py` | assembles `results/tables/design_master.csv` |
+| `reward2.py` | the stronger in-loop scorer: a 3-model CNN ensemble |
+| `reward_drakes.py` | in-loop scorer backed by DRAKES' fine-tuning model (never their eval judge) |
+| `guards_b.py` | an alternative guard set, reported as secondary and never used to select |
+| `aim_summary.py` | paired C−B / C−A / B−A statistics across configurations |
 
 ## Reproducing
 
@@ -120,6 +138,17 @@ python src/guards4.py --dev results/design/f1_dev.json --own results/design/own_
 GPU=0 bash scripts/gpu.sh src/drakes_eval.py --runs 'runs_final/f1_*' \
                       --out results/design/drakes_f1.json --n 2000 --n_motif 640 --rounds 0 1 2 3 4 5
 ```
+
+The strengthened configuration, same splits and same judges:
+
+```bash
+GPU=0 bash scripts/design_loop_strong.sh C 0      # each arm A/B/C x seed 0/1/2
+GPU=0 bash scripts/finalize_strong.sh             # guards -> reported round -> judge once -> tables
+```
+
+`finalize_strong.sh` includes only *complete* arm triples, reads the reported round out of the guard
+output rather than taking it as an argument, and refuses to re-run the DRAKES judge if a verdict
+file already exists.
 
 Detach a long run with `setsid nohup bash scripts/... &`.
 

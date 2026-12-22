@@ -36,8 +36,14 @@ def _load(path):
 
 def collect(tag):
     dk = _load(f'{ROOT}/results/design/drakes_{tag}.json').get('runs', {})
-    dv = _load(f'{ROOT}/results/design/{tag}_dev.json')
-    dv = dv.get('runs', dv)
+    # Dev judge output comes in three shapes: one file per tag, a split file for a
+    # rescored run (f1_dev_Cs1.json), and one file per run written by the scoring
+    # chain (d15_dev_d15_A_s0.json).  Globbing and merging covers all three;
+    # loading only '{tag}_dev.json' silently dropped the latter two.
+    dv = {}
+    for p in sorted(glob.glob(f'{ROOT}/results/design/{tag}_dev*.json')):
+        j = _load(p)
+        dv.update(j.get('runs', j))
     own = {}
     for p in sorted(glob.glob(f'{ROOT}/results/design/own_{tag}*.json')):
         own.update(_load(p).get('runs', {}))

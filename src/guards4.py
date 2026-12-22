@@ -14,10 +14,26 @@ G = dict(dLL=20.0, o1o2=1.0, jac=0.10, cap=7.137, valid=0.95, gap3=4.0)
 
 
 def load(paths):
+    """Flatten to {run: {round: metrics}}.
+
+    screen_judge writes that shape directly. design_metrics writes
+    {'runs': {run: {'arm','seed','rounds': {round: metrics}}}, 'natural_test': ...}.
+    Before 2026-12-21 this function did not unwrap the design_metrics form, so
+    `own[run]` was always empty, `jac` was always None and the 8-mer diversity
+    guard silently passed on every row of f1/f2/g1/g2/h1. Checked after the fact:
+    pairwise_jaccard8_mean at those configs' reported rounds is <= 0.0134 against a
+    0.10 threshold, so no published reported round changes. Fixed here so the guard
+    actually gates for D-14, which runs to higher rounds where collapse is plausible.
+    """
     out = {}
     for p in paths:
         d = json.load(open(ROOT / p))
-        for k, v in d.items():
+        if isinstance(d.get('runs'), dict):          # design_metrics form
+            for k, v in d['runs'].items():
+                if isinstance(v, dict) and isinstance(v.get('rounds'), dict):
+                    out.setdefault(k, {}).update(v['rounds'])
+            continue
+        for k, v in d.items():                        # screen_judge form
             if k != 'seconds':
                 out.setdefault(k, {}).update(v if isinstance(v, dict) else {})
     return out

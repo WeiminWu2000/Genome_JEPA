@@ -29,6 +29,7 @@ DEFAULTS = dict(
     # design rounds
     rounds=3, n_gen=30_000, top_frac=0.10, temperature=1.0, target_bp=200,
     round_epochs=5, round_lr=2e-5, round_warmup=20, reward_path='models/reward.pt',
+    reward_backend='own',          # 'own' = reward.py / reward2.py; 'drakes' = DRAKES fine-tuning model
     # in-loop scorer: 'own' = our CNN trained on split R; 'drakes' = DRAKES' published fine-tuning reward model
     # KL anchor to the round-0 (adapted) policy during the distillation rounds; 0.0 reproduces rounds 2-3
     kl_weight=0.0,
@@ -121,9 +122,14 @@ def main():
     json_dump(dict(arm=a.arm, seed=a.seed, source=src, **cfg), d / 'config.json')
 
     # fixed reward model (the only scorer this script may use)
-    from reward import load_reward
+    if cfg['reward_backend'] == 'drakes':
+        from reward_drakes import load_reward_drakes as load_reward
+    elif cfg['reward_backend'] == 'own':
+        from reward2 import load_reward          # handles both a single CNN and the ensemble
+    else:
+        raise SystemExit(f"unknown reward_backend {cfg['reward_backend']!r}")
     rw_fn, rw_kind = load_reward(ROOT / cfg['reward_path'])
-    log(dict(phase='reward', path=cfg['reward_path'], kind=rw_kind))
+    log(dict(phase='reward', backend=cfg['reward_backend'], path=cfg['reward_path'], kind=rw_kind))
     LUT = np.full(256, 255, np.uint8)
     for i, c in enumerate(b'ACGT'): LUT[c] = i
     def score(seqs):

@@ -56,12 +56,17 @@ def main():
             r = int(gf.stem.split('_r')[1].split('.')[0])
             with gzip.open(gf, 'rt') as f: rows = [json.loads(l) for l in f]
             ok = [x for x in rows if x.get('valid') and len(x['seq']) == 200]
+            # valid_frac is a property of the round, not of the scoring subsample: compute
+            # it before --n truncates.  Previously this was read off the truncated list, so
+            # any run scored with --n < len(rows) reported valid_frac = n/len(rows) and
+            # failed the >= 0.95 guard on every round.
+            vfrac = len(ok) / len(rows)
             if a.n: ok = ok[:a.n]
             if not ok: continue
             s = codes([x['seq'] for x in ok])
             p1, p2 = predict_cnn(o1, s), ridge_predict(o2, s)
             rw = np.array([x['reward'] for x in ok if 'reward' in x], np.float64)
-            rec[r] = dict(n=len(ok), valid_frac=len(ok) / len(rows),
+            rec[r] = dict(n=len(ok), valid_frac=vfrac,
                           oracle1_median=float(np.median(p1)), oracle1_mean=float(p1.mean()),
                           oracle1_p90=float(np.quantile(p1, 0.9)),
                           oracle2_median=float(np.median(p2)), oracle2_mean=float(p2.mean()),

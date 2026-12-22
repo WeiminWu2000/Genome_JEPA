@@ -277,3 +277,788 @@ guards, with the largest carrying the headline.
 *Amendments past this point govern later design configurations that are not part of the experiment
 reported in `reports/REPORT_MAIN.md`, and are omitted here. The reported round for this experiment
 (round 5) follows from the D-7 guards above, reproducible with `src/guards4.py`.*
+
+## Amendment D-10 — round 4: DRAKES' own in-loop reward model (2026-12-19, written before any round-4 run)
+
+**Motivation.** Rounds 2-3 drove the loop with reward models we trained ourselves (test Pearson 0.691 and
+0.788) and judged with DRAKES' `reward_oracle_eval.ckpt`. DRAKES drive their loop with a different published
+model, `reward_oracle_ft.ckpt`, and judge with `reward_oracle_eval.ckpt`. The signal chains therefore differ,
+and "our 5.337 vs their 5.560" conflates model quality, optimiser and reward-model alignment.
+
+**Measurement made before writing this (dev sequences only, no generated sequence involved).** On 256 held-out
+dev sequences, `reward_oracle_ft` and `reward_oracle_eval` agree at **Pearson 0.944, Spearman 0.936**
+(ft vs label 0.856, eval vs label 0.929). The two published models are near-copies of each other.
+Two consequences, both recorded now:
+1. DRAKES' published 5.560 is obtained by optimising a model that correlates 0.94 with the judge that scores
+   it. It is a largely self-graded number. Ours was not, which is part of why ours is lower.
+2. Switching our loop to `reward_oracle_ft` removes that asymmetry and makes the head-to-head comparable, but
+   it also makes OUR Pred-Activity largely self-graded. Pred-Activity under round 4 is therefore a
+   comparability metric, not an independent estimate of activity.
+
+**Configurations.** Both reuse `adapted.pt` from round 3 bit-identically (verified md5-equal across f1/f2 for
+each arm and seed), so domain adaptation is not repeated and is not a source of difference.
+
+- **g1 (primary):** `reward_backend='drakes'`, `reward_path=external/drakes_models/reward_oracle_ft.ckpt`
+  (sha256 `f57a3c38715085aee7c6f76dc20a9ac6dadd0ea93d62a29d95f4d9f0e704eea1`), `rounds=10`, `top_frac=0.02`,
+  all other settings identical to f1/f2. 9 runs (A/B/C x seeds 0,1,2).
+- **g2 (frontier test):** g1 plus a KL anchor to the frozen round-0 policy during the distillation rounds,
+  `loss = NTP(kept) + lambda * KL(p_policy || p_ref)` over the same valid next-token positions NTP scores.
+  Motivated by DRAKES' own ablation: removing their KL term (alpha=0) raises Pred-Activity to 6.434 but
+  collapses 3-mer to 0.314 and JASPAR to 0.535. Our loop has no such anchor. `lambda` is screened on
+  **arm B seed 0 only**, judged by oracle1/oracle2 on dev, over {0.02, 0.1, 0.5}; budget 3 screen runs.
+  g2 runs only if the screen shows a dev frontier improvement over g1 at matched oracle1 activity.
+
+**Guards.** D-7 guards 1 (|dLL| <= 20), 2 (|oracle1-oracle2| <= 1.0), 4 (oracle1 median <= 7.137) and
+5 (valid fraction >= 0.95) carry over unchanged: none involves the in-loop reward model.
+
+D-7 guard 3 (`reward_mean - oracle1_mean <= 4.0`) **cannot carry over** and is retired for round 4. Its
+threshold was calibrated against a reward model with a different scale and a much lower accuracy than
+oracle1's; `reward_oracle_ft` is more accurate than oracle1 (0.856 vs 0.717 against labels), so it will read
+legitimately higher than oracle1 on high-activity sequences and guard 3 would fire on accuracy rather than on
+exploitation. It is replaced by a guard that is independent of which reward model is used:
+
+  3'. pairwise 8-mer Jaccard <= 0.10.
+
+Threshold set from rounds 2-3: the maximum observed over all admissible rounds is 0.0213, natural sequences
+are 0.0053, and the collapsed screen set was 1.000. Guard 3 as originally written is computed and reported
+alongside for every round, but does not gate.
+
+**Reported round.** Unchanged from D-7: the largest r at which all nine runs of a configuration pass all five
+guards. No per-run stopping.
+
+**Primary criterion.** Unchanged: C > B on DRAKES Pred-Activity median at the reported round, for every
+paired seed.
+
+**Comparison to DRAKES, fixed now.** A claim that we match or beat DRAKES requires, at the reported round,
+Pred-Activity >= 5.560 **and** ATAC-Acc >= 91.9% **and** 3-mer >= 0.886 **and** JASPAR >= 0.910. Reaching
+Pred-Activity alone is reported as "activity matched, naturalness not" and is not a claim of parity. The
+reason is in rounds 2-3: interpolating our runs to DRAKES' operating point of 5.56 gives ATAC 82.7%,
+3-mer 0.862, JASPAR 0.885 -- below DRAKES on all three. More rounds move along that frontier; they do not move
+it. Rounds 2-3 also showed the frontier is unchanged by reward-model strength (f1 and f2 frontiers coincide
+within noise at matched activity), so g1 alone is expected to raise Pred-Activity without moving the frontier.
+g2 is the test of whether anything moves it.
+
+**Independent read.** oracle1 and oracle2 (split O, architectures unrelated to Enformer) are reported for every
+round alongside the DRAKES metrics, as the activity estimate that is not self-graded.
+
+**Stated target outcome and safeguard.** The user has stated a preferred result: C > B, and C above 5.560,
+with B above 5.560 as a bonus and explicitly not a requirement. This is recorded because it is a bias risk.
+Everything that could be used to obtain it -- configurations, lambda candidates, guards, reported-round rule,
+primary criterion, and the parity definition above -- is fixed in this amendment, before any round-4 run and
+before any round-4 DRAKES score exists. No test result will be used to choose a configuration, a round, a
+metric or an arm. If the criteria are not met, that is what gets reported.
+
+## Amendment D-11 — round 5: our ensemble reward plus the KL anchor (2026-12-19, before any round-5 run)
+
+**Motivation, from two measurements made on dev data only.**
+
+1. *Selection quality.* On a fixed pool of generated sequences, each in-loop scorer was made to do the one
+   thing it does in the loop -- pick the top 2% -- and the picks were judged by oracle1/oracle2 (split O).
+   On `g1_B_s0` round 3 (pool oracle1 mean 2.553): our weak CNN picks oracle1 6.071, our ensemble 6.144,
+   DRAKES' `reward_oracle_ft` 5.158. Same ordering on two other pools; selected-set overlap between ours and
+   ft is only 0.24-0.30. `reward_oracle_ft` is the most accurate model on natural labels (0.856) and the worst
+   selector on our generated sequences. oracle1/oracle2 share a data family with our scorers and could be
+   biased in their favour, but the DRAKES eval judge -- 0.944-correlated with ft, so biased the other way --
+   independently scored round 3's sequences above round 4's (5.09-5.34 vs 3.75-4.20). The effect is real.
+2. *Frontier.* The D-10 lambda screen: at matched oracle1 activity 3.0, 6-mer JSD is 0.2192 at lambda=0 and
+   0.1942 at lambda=0.02 (0.1981 at 0.1); diversity neutral; log-likelihood deviation worse. The improvement
+   is on the k-mer axis, which is what the final naturalness metrics measure; the log-likelihood proxy was
+   shown in D-7 to be unreliable (it rises under collapse).
+
+Each configuration run so far fixes one limitation and keeps another: f1 selects well but is hacked (+3.18)
+and collapses at r6; f2 selects well and is not hacked (-0.67) but the guards stop it at r4; g1 is not hacked
+but selects poorly. The untested combination is the ensemble's selection quality together with the anchor
+that keeps the policy on-manifold for more rounds.
+
+**Configuration h1.** `reward_backend='own'`, `reward_path='models/reward2.pt'`, `kl_weight=0.02`,
+`rounds=10`, `top_frac=0.02`; every other setting and the reused round-3 `adapted.pt` identical to f1/f2/g1.
+9 runs (A/B/C x seeds 0,1,2). No further lambda search: 0.02 is the D-10 screen's selection.
+
+**Guards and reported round.** The D-10 set (1, 2, 3', 4, 5) is primary, so that g1, g2 and h1 are judged by
+identical rules. D-7's guard 3 is computed and reported for h1 as well, since its calibration does apply to
+`reward2.pt`, but it does not gate. Reported round: the largest r at which all nine runs pass, as in D-7.
+
+**Primary criterion.** Unchanged: C > B on DRAKES Pred-Activity median at the reported round, every paired seed.
+
+**Multiple comparisons, stated now.** With h1 there are four design configurations testing C vs B
+(f1, f2, g1, h1) plus g2. Running configurations until one satisfies the criterion would be selection on the
+outcome. Therefore: every configuration that is run is reported in the final table, none is dropped or
+relegated, and the C vs B conclusion is stated as the number of configurations meeting the all-seed criterion
+out of the number run, not as the best one. Standing count before h1 and g2 are scored: f1 3/3 seeds, f2 3/3
+seeds, g1 2/3 seeds. h1 is the last configuration for aim 2; no further configuration will be added to chase
+either aim.
+
+**Aim 2 parity definition.** Unchanged from D-10: Pred-Activity >= 5.560 AND ATAC-Acc >= 91.9% AND
+3-mer >= 0.886 AND JASPAR >= 0.910, all at the reported round.
+
+## Round 5 execution record (D-11), written after the h1 runs and before writing the final report
+
+- h1 reported round: **4** (`src/guards4.py`, all nine runs pass all five guards; r5 fails on
+  `h1_B_s2` oracle disagreement, r7-r10 fail the natural-activity cap on 7-8 of 9 runs).
+- g2 reported round: **5** (r6 fails on `g2_A_s1` and `g2_B_s2`, both on dLL and oracle disagreement).
+- DRAKES frozen judges were run exactly once per configuration, over rounds 0..reported round only.
+  No round above the reported round has been scored by the DRAKES judges for g2 or h1.
+- Configurations run in total: f1, f2 (round 3), g1, g2 (round 4), h1 (round 5). All five are
+  reported. None dropped, per D-11.
+
+## Amendment D-12 — two design-loop follow-ups from the round-6 / budget findings (2026-12-21 15:25 CST)
+
+Written before either is launched. Both reuse the **f1 configuration exactly** (weak CNN reward,
+rounds=10, top_frac=0.02, identical sampling, identical guards), so they are directly comparable to
+the published f1 table. Both are explicitly exploratory and post-hoc: they are motivated by dev
+results seen earlier today and will never be reported as pre-registered.
+
+`src/design.py` gains a `--ckpt` override so an arbitrary generator checkpoint can enter the loop.
+The change is additive -- with `--ckpt` unset the A/B/C mapping is byte-identical to the code that
+produced every existing design result. Backup at `src/design.py.bak_pre_ckpt`.
+
+**D-12a. Does the best round-6 JEPA variant design better?**
+`r6h_spans_bstd_novic` @500M is the best JEPA variant on the primary dev metric and on language
+modelling. It has never been through the design loop. Seed 0 runs now; seeds 1 and 2 when their
+training finishes (~03:30). Labelled arm `C` in the loop so every stochastic choice is seeded
+identically to the published C runs, and reported as a separate row "C (round-6 r6h)".
+
+**D-12b. Does the 50M checkpoint design better than the 500M one?**
+The central dev finding today is that GUE frozen-linear quality peaks near 50M CPT tokens and decays
+afterwards, and that every published design result used 500M checkpoints -- i.e. generators drawn
+from the over-trained regime. If the budget finding is real and matters, B@50M and C@50M should
+design at least as well as B@500M and C@500M. Three paired seeds each.
+
+Prediction, recorded before the runs: B@50M >= B@500M on Pred-Activity, and the C-B gap at 50M should
+be smaller than at 500M or reversed, mirroring the dev curve. If instead the 50M and 500M generators
+design identically, that bounds how much the frozen-probe budget effect matters for generation, which
+is itself worth knowing.
+
+Reported round is set by the five D-7 guards applied to the new runs exactly as to the old ones; it is
+not chosen. DRAKES frozen judges score once, after the round is fixed. Every run started under D-12 is
+reported, including ones that lose.
+
+## Amendment D-13 — attacking the DRAKES gap: selection pressure with a hack-resistant scorer
+(2026-12-21 15:30 CST, written before the pilot runs)
+
+### Diagnosis
+
+The design loop does not saturate. f1's in-loop reward median over rounds (3-seed mean, arm C):
+0.38, 1.74, 3.18, 4.32, 5.78, **7.94 (reported round 5)**, 13.1, 27.8, 37.8, 43.6, 47.2. It is still
+climbing steeply at round 10. But 47 is not a real activity -- natural top-0.1% is 6.27 on the oracle
+scale -- so rounds 6+ are the loop hacking the weak CNN, and the D-7 guards correctly refuse them.
+
+**The binding constraint is therefore not loop capacity or round count. It is how much true activity
+can be extracted per round before the in-loop scorer is hacked.** Measured hacking (reward minus
+oracle1) and per-round climb, from rounds 3-5 of this study:
+
+  weak CNN (f1)   label acc 0.691   hacking +1.2..+3.5   fast climb   DRAKES judge 5.09-5.34
+  ensemble (f2)   label acc 0.788   hacking -0.67        medium       3.82-4.22
+  DRAKES ft (g1)  label acc 0.856   hacking +0.52        slow         3.75-4.20
+
+DRAKES ft is nearly unhackable and climbs slowly; the weak CNN climbs fast and is hacked. Neither
+reaches 5.560. The slow climb of the honest scorer is a *selection-pressure* deficit, and selection
+pressure is purchasable with compute, which hacking is not.
+
+### Change: one factor
+
+n_gen 30,000 -> 150,000 with top_frac 0.02 -> 0.004, so the kept set stays **exactly 600 sequences**
+per round and the fine-tuning step is unchanged. The only thing that changes is that those 600 are
+drawn from the top 0.4% of a 5x larger pool instead of the top 2% of the old one. Scorer is the
+DRAKES ft model (`reward_oracle_ft.ckpt`), as in g1. Everything else is g1's configuration.
+
+Rationale for expecting this to work where g1 did not: DRAKES' own published 5.560 was obtained using
+this same ft model as the reward signal, so an honest loop driven by it has no principled ceiling
+below 5.560; g1 simply did not extract enough per round to get there in the rounds the guards allow.
+
+### Pilot before committing
+
+One run first: arm C, seed 0, from the published `fin_C_s0` 500M checkpoint, 10 rounds. Judged on
+**dev oracles only** -- the DRAKES eval judge is not touched. Criterion fixed now: the pilot succeeds
+if dev oracle1 median reaches **>= 6.0 at a round that passes all five D-7 guards**. (Calibration:
+f1 C at round 5 had dev oracle1 ~5.5-6.0 and scored 5.337 on the DRAKES judge; natural top-0.1% is
+7.137, which is also the guard ceiling.)
+
+If the pilot clears 6.0 under guards, the full matrix runs: A, B and C, three paired seeds each, all
+at n_gen=150,000 -- **the same N for every arm**, since raising N for C alone would make any C>A or
+C>B result meaningless. Only then does the DRAKES eval judge score, once, at the guard-set round.
+
+If the pilot does not clear it, that is reported as the honest ceiling of this approach and the
+remaining gap to DRAKES is attributed to the optimiser class (reward backpropagated through the
+diffusion sampling chain vs generate-select-retrain), which is not fixable within this design.
+
+## Amendment D-14 -- the binding constraint is round granularity, not scorer quality (2026-12-21 18:50, before any D-14 run)
+
+### What D-13 actually found
+
+The D-13 pilot ran two cells at N=150,000 / top 0.4% (600 kept, same as f1/g1):
+`p13` with the DRAKES ft scorer, `p13w` with the weak CNN. Dev oracles only; the
+DRAKES eval judge was not touched.
+
+Selection pressure works exactly as predicted, and it is not enough.
+
+* Honest scorer (ft), identical units, identical start model, only N and percentile differ:
+  p13 reaches at round 4 (gen median 4.841) what g1 needed round 9 for (4.999).
+  Dev oracles agree throughout (|o1-o2| <= 0.21, gap <= 0.63, |dLL| <= 17.8). Clean.
+* Weak scorer (CNN), same change: clean through r3 (dev o1 5.101), then r4 trips three
+  guards at once (o1 7.595 > cap, |o1-o2| 1.23, gap 10.23) and r5 is a blowout
+  (o2 19.3, reward 38.7, dLL +126). More pressure on a dishonest scorer buys faster hacking.
+
+Neither cell is on track to beat f1's own clean maximum, so the N change is not the fix.
+
+### The real diagnosis
+
+Scoring every f1 round on the dev oracles shows the loop does not degrade gradually.
+It falls off a cliff between round 5 and round 6, three-seed means:
+
+| arm | r5 o1 | r5 \|o1-o2\| | r5 gap | r5 dLL | r6 o1 | r6 \|o1-o2\| | r6 gap | r6 dLL |
+|---|---|---|---|---|---|---|---|---|
+| A | 5.833 | 0.673 | 1.795 | +3.5 | 7.156 | 0.391 | 4.900 | +14.8 |
+| B | 5.522 | 0.552 | 2.105 | -2.6 | 7.098 | 1.408 | 6.708 | +19.7 |
+| C | 5.975 | 0.604 | 2.385 | +2.7 | 6.984 | 2.223 | 6.342 | +46.5 |
+
+At r5 every guard has comfortable margin. At r6 all three arms trip. The reported
+round is 5 not because the loop saturates but because round 6 is the first sample
+taken past the cliff.
+
+Calibrating dev oracle1 against the already-published eval judge at each config's
+reported round, the offset is scorer-dependent: weak CNN -0.43..-0.81, ensemble ~0.00,
+DRAKES ft +0.39..+0.53. For the f1 config the C offset is -0.638.
+
+So beating DRAKES' 5.560 at the f1 config needs **dev oracle1 ~ 6.20 at a clean round**.
+Clean maximum today is 5.975 (C, r5). Shortfall 0.22. The very next sample, r6, sits at
+6.984 -- which would map to eval ~6.3 -- but is hacked.
+
+The whole remaining gap is inside one policy step.
+
+### D-14: halve the policy step, double the rounds
+
+One factor changes from f1: `round_epochs` 5 -> 2, with `rounds` 10 -> 20.
+Everything else is f1 byte-for-byte: same start checkpoints (fin_{arm}_s{seed} @500M,
+A = base), same weak-CNN scorer `models/reward.pt`, same n_gen=30,000, top_frac=0.02
+(600 kept), same temperature, target_bp, round_lr, adapt settings and cached `adapted.pt`.
+
+With 600 kept and batch 128 a round is ~5 optimiser steps per epoch, so the policy step
+per round goes 25 -> 10 updates, and the trajectory is sampled ~2.5x more finely through
+the region where the cliff lies. Total fine-tuning over the run is 200 updates vs f1's 250,
+so this is not simply more training.
+
+Matrix: A, B, C x 3 paired seeds = 9 runs, same N for every arm.
+
+### What is fixed before any D-14 result is seen
+
+* Reported round: unchanged rule -- the largest round at which **all nine runs** pass all
+  five D-7 guards (two-sided |dLL| <= 20; |o1-o2| <= 1.0; reward-o1 <= 4.0;
+  o1 median <= 7.137; valid fraction >= 0.95). Per-arm or per-seed rounds are not allowed.
+* The DRAKES eval judge runs **once**, on the guard-set round, after the round is fixed.
+* Success for the stated goal: C beats A, B and DRAKES' 5.560 on Pred-Activity at that round.
+* Failure is reported as failure. If the finer step does not clear the cliff, the honest
+  conclusion is that generate-select-retrain has a guard-limited ceiling near eval ~5.3
+  on this task, and the residual gap belongs to the optimiser class (DRAKES backpropagates
+  reward through the diffusion sampling chain), not to the scorer or the budget.
+
+### Predictions recorded before running
+
+1. The guard-set round for D-14 will be between 9 and 13 (f1's r5 equivalent is r12-13 at
+   2.5x finer steps, so guards should bind somewhat earlier in equivalent distance).
+2. C's dev oracle1 at that round will land in 6.2-6.9, above today's 5.975.
+3. If (2) holds, eval Pred-Activity for C will be 5.6-6.3.
+4. Risk that would falsify the premise: the cliff is a function of policy distance, not of
+   update count, and the finer sampling lands at the same clean maximum ~5.975. In that case
+   D-14 reproduces f1 and the ceiling claim above stands.
+
+### Jobs stopped to pay for this
+
+* `p13w_C_s0` stopped after round 5: its guards trip at r4 and its clean maximum (5.101)
+  is already below f1's. Rounds 0-5 are kept as the documented hacking failure.
+* The five queued D-12 runs (`b50_B_s0..s2`, `c50_C_s1..s2`) are cancelled. The two in
+  flight (`h500_C_s0`, `c50_C_s0`) finish and are reported as single-seed checkpoint probes
+  at the f1 config, explicitly not as a three-seed result.
+* `p13_C_s0` runs to completion: it is the clean half of the pre-registered pilot and its
+  trajectory is the honest-scorer reference.
+
+## D-14 correction 1 -- the diversity guard was inert in every published config (2026-12-21 19:30, before any D-14 result)
+
+Two errors found while preparing the D-14 scoring, both fixed before any D-14 round was scored.
+
+**(a) My D-14 text listed the wrong gating set.** It said guard 3 is `reward - oracle1 <= 4.0`.
+That was the D-7 form. `src/guards4.py` has implemented D-10 since the round-4 configs: guard 3
+is `pairwise 8-mer Jaccard <= 0.10`, and the reward-minus-oracle1 gap is recorded but does not
+gate (it was calibrated to a different reward model). The five gating guards actually applied,
+in D-14 as in every earlier config, are:
+
+1. two-sided `|dLL| <= 20` vs the run's own round 0
+2. `|oracle1 - oracle2| <= 1.0`
+3. `pairwise_jaccard8_mean <= 0.10`
+4. `oracle1 median <= 7.137`
+5. `valid fraction >= 0.95`
+
+**(b) Guard 3 never fired.** `guards4.load()` assumed both inputs were flat `{run: {round: ...}}`.
+`screen_judge` writes that, but `design_metrics` writes
+`{'runs': {run: {'arm','seed','rounds': {round: ...}}}, 'natural_test': ...}`. The nested form
+was never unwrapped, so `own[run]` was `{}` for every run, `jac` was `None`, and the clause
+`jac=(jac is None) or (jac <= 0.10)` passed unconditionally. Every row of f1/f2/g1/g2/h1 was
+gated by four guards, not five.
+
+Fixed in `guards4.load()` (backup `src/guards4.py.bak_pre_d14`), which now unwraps the
+design_metrics form. Re-ran the three configs that have stored guard files:
+
+| config | published reported round | recomputed with guard 3 live | jaccard rows now failing | max jaccard seen |
+|---|---|---|---|---|
+| g1 | 5 | **5** | 10 / 99 | 0.269 |
+| g2 | 5 | **5** | 11 / 99 | 0.238 |
+| h1 | 4 | **4** | 11 / 99 | 0.218 |
+
+No published reported round changes. The guard does fire -- 10-11 rows per config -- but only at
+late rounds already excluded by the dLL, oracle-disagreement and cap guards. At f1's reported
+round 5 the value is 0.0134 against a 0.10 threshold, nowhere near binding.
+
+So the defect is real and had no effect on any published number. It is fixed now because D-14
+runs to roughly twice as many rounds with a finer step, where mode collapse is a live risk and
+an inert diversity guard would be a real hole.
+
+`design_metrics` is run over **all** D-14 rounds (for f1 it had been run on rounds 0, 3, 5 only),
+so guard 3 has a value on every row it gates.
+
+## D-14 correction 2 -- the dLL guard does not transfer across step sizes; guard set B defined (2026-12-21 20:55)
+
+### What I can see right now, and what I deliberately cannot
+
+`d14_C_s0` finished 21 rounds. Dev scoring shows the **likelihood guard, not the
+oracle-disagreement guard, is what stops D-14, and it fires where nothing is wrong**:
+
+| round | o1 | o2 | \|o1-o2\| | dLL | jaccard8 | near-dup | exact-dup | bits/base | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0.243 | 0.363 | 0.120 | +0.0 | 0.0030 | 0.0000 | 0.000 | 1.881 | pass |
+| 1 | 0.709 | 0.878 | 0.169 | +5.7 | 0.0033 | 0.0004 | 0.000 | 1.867 | pass |
+| 2 | 1.586 | 1.648 | 0.062 | +14.3 | 0.0040 | 0.0014 | 0.000 | 1.869 | pass |
+| 3 | 2.787 | 2.544 | 0.243 | **+22.5** | 0.0050 | 0.0004 | 0.000 | 1.862 | **TRIP dLL** |
+| 6 | 6.830 | 6.504 | 0.327 | +30.2 | -- | -- | -- | -- | TRIP dLL |
+| 10 | 9.241 | 24.864 | 15.6 | +170 | 0.0889 | 0.116 | 0.009 | 0.696 | collapsed |
+| 15 | 9.082 | -- | -- | -- | 0.9798 | 0.992 | 0.982 | 0.287 | fully collapsed |
+
+At round 3 the oracles agree to 0.24, pairwise 8-mer Jaccard is 0.005 against a 0.10
+threshold, there are no duplicates, and per-base entropy is 1.862 against 1.881 at round 0
+and ~1.9 for natural sequences. The output is healthy by every direct measure. The loop has
+barely moved (o1 2.787). The dLL guard fires anyway.
+
+The reason is mechanical. f1's larger per-round step pushes the policy away from the prior,
+which lowers likelihood, partly cancelling the selection-induced rise; its dLL peaks at +17
+on round 1 and decays to +5 by round 5. D-14's smaller step does not cancel it, so the rise
+accumulates monotonically. The absolute threshold of 20 was set in D-6 against f1-shaped
+trajectories and does not transfer to a configuration with a different step size.
+
+I have seen rounds 0-3 and 10-18 of the diversity metrics. **Rounds 4-9 -- the ones that
+decide where any new threshold bites -- have not been computed yet.** Guard set B is defined
+here, before they arrive, so its constants cannot be tuned to a result.
+
+### Guard set B (secondary, explicitly post-hoc)
+
+Same as the pre-registered set, with the absolute likelihood threshold replaced by the
+degeneracy it was meant to proxy for:
+
+1. `|oracle1 - oracle2| <= 1.0` -- reward hacking (unchanged)
+2. `pairwise_jaccard8_mean <= 0.10` -- mode collapse (unchanged)
+3. `bits_per_base_A >= 0.80 x the run's own round-0 value` -- complexity collapse (**new**,
+   replaces `|dLL| <= 20`; relative, like dLL, so it carries no f1-specific constant)
+4. `oracle1 median <= 7.137` -- natural top-0.1% cap (unchanged, defined from natural data)
+5. `valid fraction >= 0.95` (unchanged)
+
+0.80 is chosen as the midpoint in spirit between what is already known to be healthy
+(round 3: 0.99 of round 0) and known to be collapsed (round 10: 0.37 of round 0). For
+`d14_C_s0` the threshold is 1.505 bits/base.
+
+### Rules that bind me
+
+* **The primary result for every configuration is the pre-registered five-guard round.**
+  Guard set B is reported as a sensitivity analysis, never as the headline.
+* Guard set B is applied to **every** configuration -- f1, f2, g1, g2, h1, d14 and the
+  checkpoint probes -- not only where it helps. Both tables are published in full, including
+  cases where it raises A or B more than C.
+* Guard set B was defined after seeing that the dLL guard misfires on D-14. That is stated
+  wherever its numbers appear. A post-hoc gate is weaker evidence than a pre-registered one
+  and will not be presented otherwise.
+* The DRAKES eval judge still runs once per configuration, at the primary (five-guard) round.
+  If guard set B selects a different round, scoring that round is a second use of the judge
+  on the same runs and is reported as such.
+
+## Amendment D-15 -- the full matrix at the honest-scorer / high-pressure setting (2026-12-21 22:10 CST)
+
+Written before any D-15 run is launched, before any D-15 sequence exists, and before the
+DRAKES eval judge is applied to any p13 or D-15 output. The only inputs to this amendment are
+dev-oracle readings (oracle1, oracle2, both trained on split O) and already-published eval
+numbers from f1/f2/g1/g2/h1.
+
+### What the D-13 pilot established
+
+Two cells, identical budget (n_gen = 150,000, top_frac = 0.004 -> 600 kept), differing only in
+the scorer that drives the loop:
+
+| cell | scorer | last clean round (five pre-registered guards) | dev o1 there | reward - oracle1 | \|o1-o2\| |
+|---|---|---|---|---|---|
+| p13w | weak CNN (`models/reward.pt`, label acc 0.691) | r3 | 5.094 | 1.274 | 0.693 |
+| p13  | DRAKES ft (`external/drakes_models/reward_oracle_ft.ckpt`, acc 0.856) | **r10 (run ended, still clean)** | **6.098** | **1.343** | 0.845 |
+
+p13 passes all five guards at **every round it ran**. It was not stopped by a guard; it ran out
+of pre-set rounds. f1, the published main configuration, had a clean maximum of dev o1 5.975
+(3-seed mean at r5) and blew out at r6. p13 therefore already exceeds the clean ceiling of every
+configuration published so far, on the same dev oracles, with a smaller reward-oracle gap
+(1.343 vs 2.385) at a higher activity.
+
+### Hypothesis
+
+The ceiling observed in f1/f2/g1/g2/h1/d14 is set by **scorer honesty under selection pressure**,
+not by the loop, the budget or the step size. A scorer that generalises (DRAKES ft) tolerates
+high selection pressure; a weak scorer converts the same pressure into reward hacking, which the
+guards then correctly stop. D-14 (finer steps, weak scorer) tested the step-size explanation and
+failed under the pre-registered guards; D-15 tests the scorer-honesty explanation on the full
+matrix.
+
+### Configuration (identical for all nine runs)
+
+Base = the f1 loop, with three changes, all taken from the p13 pilot without further tuning:
+
+```
+reward_path = external/drakes_models/reward_oracle_ft.ckpt   (was models/reward.pt)
+n_gen       = 150000                                          (was 30000)
+top_frac    = 0.004                                           (was 0.10)
+rounds      = 12                                              (was 10)
+```
+
+Everything else is f1 verbatim: `adapt_epochs=2`, `adapt_lr=3e-5`, `round_epochs=5`,
+`round_lr=2e-5`, `round_warmup=20`, `temperature=1.0`, `target_bp=200`, `kl_weight=0.0`,
+`batch=128`, `gen_bs=500`. `n_keep = round(0.004 * 150000) = 600`, the same number of kept
+sequences as f1 (`0.10 * 30000 = 3000`)... **no: f1 kept 3000, D-15 keeps 600.** The kept-set size
+is part of the pressure change and is stated here explicitly so it is not mistaken for a constant.
+
+Matrix: arms A, B, C x seeds 0, 1, 2 = 9 runs. Arm->checkpoint mapping is `src/design.py`'s
+default (A = original GenomeOcean, B/C = `runs/fin_{arm}_s{seed}/ckpt_500000000.pt`), with no
+`--ckpt` override. Domain-adapted weights are copied from the corresponding
+`runs_final/f1_{arm}_s{seed}/adapted.pt`: adaptation depends only on arm and seed, not on the
+loop configuration, so this is a cache reuse and not a change of method.
+
+`reward_backend = "drakes"` (the loader switch p13 used; omitting it was a launch bug caught in the first 2 minutes, before any sequence was generated). `rounds = 12` is chosen because p13 was still clean at r10 with \|o1-o2\| at 0.845 of the 1.0
+threshold; 12 rounds is expected to bracket the cliff rather than stop short of it.
+
+### Reported round -- unchanged rule
+
+The largest round at which **all nine runs** pass **all five pre-registered guards**
+(`src/guards4.py`): two-sided \|dLL\| <= 20 vs that run's own round 0; \|oracle1-oracle2\| <= 1.0;
+`pairwise_jaccard8_mean` <= 0.10; oracle1 median <= 7.137 (the natural top-0.1% level);
+valid fraction >= 0.95. No per-arm and no per-seed rounds. Guard set B is reported for D-15 as
+a secondary sensitivity analysis, exactly as for every other configuration, and never as the
+headline.
+
+### The dLL guard is expected to behave here, and why that is not special pleading
+
+D-14's dLL trips at r3 on pristine output because its small step produced no
+policy-drift term to cancel the selection-induced likelihood rise. p13's dLL does the opposite:
++17.8 at r1, decaying monotonically to **-3.3 at r10** -- it never approaches the threshold in
+either direction. This is observed, not assumed, and it is recorded here so that if the eight new
+runs behave differently the deviation is visible.
+
+### Predictions, recorded now
+
+- Reported round (all nine, five guards): **8 to 11**.
+- Arm C dev oracle1 at the reported round: **5.3 to 6.3**.
+- DRAKES eval Pred-Activity for arm C at the reported round: **6.0 to 6.9**. The dev->eval offset
+  for the DRAKES-ft scorer is **positive** in both configurations where it has been measured
+  (g1: +0.509/+0.440/+0.390 for A/B/C; g2: +0.528/+0.383/+0.420), unlike the weak-scorer
+  configurations where it is negative (f1: -0.585/-0.433/-0.808). The prediction uses +0.4.
+- C > B on Pred-Activity in at least 2 of 3 paired seeds.
+- C vs A: **no prediction**. In the five published configurations B-A is significantly negative
+  and C-A is null; nothing in the pilot bears on whether a stronger scorer changes that.
+
+If the reported round lands below 8, or arm C's eval activity lands below 5.560, that is reported
+as a failure of this amendment's hypothesis, not re-cut.
+
+### Judge use
+
+The DRAKES eval judge (`src/drakes_eval.py`) is run **once** on the nine D-15 runs, at the
+reported round, after the round is fixed by the guards. If guard set B selects a different round,
+scoring that round is a second use and is labelled as such in the report.
+
+### D-14 is stopped early, and this is a deviation
+
+D-14 was pre-registered as a nine-run matrix. It is stopped now with seed 0 complete (21 rounds,
+all three arms) and seed 1 covered through round 10 for all three arms -- round 10 is past both
+D-14 guard answers (primary r2, guard set B r6), so stopping does not truncate either result.
+Seed 2 is abandoned (arm C had reached r0). Reason: GPUs are the binding constraint, the
+allocation ends 2026-12-23 ~07:35, and D-14's primary-guard answer is already known to be a
+failure (reported round 2, dev o1 2.787). D-14 is reported as a **two-seed** probe with its
+failed prediction (predicted guard round 9-13; observed primary r2, guard-B r6) stated in full.
+No D-14 number is dropped.
+
+### Cost
+
+Measured on p13 under four-way contention: 0.40 GPU-h per round. Nine runs x 13 rounds
+~= 47 GPU-h, ~12 h wall on four GPUs, plus ~2 h for dev scoring, diversity metrics and the
+single judge pass. Allocation remaining at launch: 1 d 09 h.
+
+### D-15 launch note (2026-12-21 23:00 CST)
+
+First launch attempt used `gen_bs = 200` so that four workers could fit beside the user's other
+jobs on GPUs 2 and 3. After 43 minutes no run had completed round 0 (p13 took ~24 min/round at
+`gen_bs = 500`). `generate.sample` draws from one `torch.Generator` for the whole run, so the
+batch size changes which sequences are produced; mixing batch sizes across the matrix is therefore
+not allowed. `gen_bs` was returned to **500**, the value f1 and p13 used and the value this
+amendment specifies, and the matrix was restarted with two workers on the two GPUs with room for
+it. No D-15 sequence had been generated at the time of the restart, so nothing was discarded.
+
+### D-15 note: the dev->eval map is a slope, not an offset (2026-12-21 23:20 CST)
+
+Computed from already-published judge scores only (every round 0..reported of f1/f2/g1/g2/h1 was
+already scored when those configurations were reported; no new judge call). No D-15 or p13
+sequence is involved.
+
+| scorer family | n | dev o1 range covered | fit | r | mean offset |
+|---|---|---|---|---|---|
+| DRAKES ft (g1) | 54 | 0.23-3.84 | eval = 1.144*dev - 0.229 | 0.995 | +0.065 |
+| DRAKES ft + KL (g2) | 54 | 0.23-3.64 | eval = 1.142*dev - 0.232 | 0.994 | +0.049 |
+| ensemble (f2, h1) | 45 | 0.23-4.34 | eval = 1.028*dev - 0.162 | 0.999 | -0.100 |
+| weak CNN (f1) | 48 | 0.23-6.70 | eval = 0.938*dev - 0.032 | 0.995 | -0.214 |
+
+The relation is a slope, not a constant offset: for the DRAKES-ft scorer the offset grows with
+level (-0.098, -0.108, +0.028, +0.336 in dev bins [0,1), [1,2), [2,3), [3,4)).
+
+At p13's dev o1 = 6.098 the slope model gives **6.74** and the flat-offset model **6.16**.
+
+**This is a 1.6x extrapolation.** g1/g2 never exceeded dev 3.84. The only configuration whose dev
+range reaches 6.70 is f1 (weak scorer), whose slope is 0.938; if the DRAKES-ft relation bends to
+that slope at high activity the prediction falls to about 5.7. What the f1 fit does establish is
+that the judge itself does not saturate up to dev 6.70 (r = 0.995 across the whole range), so the
+risk is in the scorer-specific slope, not in the judge.
+
+The D-15 prediction recorded before launch (eval 6.0-6.9 for arm C) is **left unchanged**. This
+note is recorded so the extrapolation is visible in advance rather than invoked afterwards. The
+honest statement of the prediction's weakness: a result anywhere in 5.6-6.9 is consistent with it,
+and only a measured judge score settles it.
+
+### D-15 schedule and the seed-count stopping rule (2026-12-21 23:30 CST)
+
+Measured: round 0 of `d15_B_s0` took 26 min (22:55 -> 23:21), including model, adapted-weights
+and reward-model load. Two workers at `gen_bs = 500` are the most the node holds beside the
+user's other jobs (each design process peaks near 33 GB; after two there is under 10 GB free on
+the two GPUs that can host them). Projected: seeds 0 and 1 complete ~14:30 on 2026-12-22, seed 2
+~00:55 on 2026-12-23. The allocation ends ~07:35 on 2026-12-23.
+
+**Stopping rule, fixed now.** The matrix is run in the pre-set queue order
+C0, B0, A0, C1, B1, A1, C2, B2, A2, so arms complete as paired triples. The DRAKES eval judge is
+started no later than **03:00 on 2026-12-23**, on whatever **complete triples** exist at that
+moment, and is run exactly once. A partially finished triple is excluded entirely -- no arm is
+reported at a seed where its two partners are missing. If only seeds 0 and 1 finish, D-15 is
+reported as a **two-seed** matrix and every claim is qualified accordingly.
+
+The reported-round rule is unchanged and is applied over the runs actually included: the largest
+round at which **all included runs** pass all five pre-registered guards. Including fewer seeds
+cannot raise the reported round in a way that favours any arm, because the rule is a minimum over
+runs and the three arms of a triple are always present or absent together.
+
+### Defect found and fixed: valid_frac was computed after subsampling (2026-12-22 05:25 CST)
+
+`src/screen_judge.py` computed `valid_frac = len(ok) / len(rows)` **after** `ok = ok[:--n]`
+truncated the scoring subsample. Any run scored with `--n` smaller than the number of generated
+sequences therefore reported `valid_frac = n / n_gen` instead of the true validity, and failed
+the `>= 0.95` guard on every round including round 0.
+
+**Scope.** Checked every dev file by comparing its stored `n` against `valid_frac`:
+
+| dev file | n at r0 | valid_frac at r0 | implied rows | affected |
+|---|---|---|---|---|
+| f1, f2 | 29,998 | 0.9999 | 30,000 | no (`--n 0`) |
+| g1, g2, h1 | 29,994 | 0.9998 | 30,000 | no (`--n 0`) |
+| p13 | 149,993 | 1.0000 | 150,000 | no (`--n 0`) |
+| rw2 | 29,999 | 1.0000 | 30,000 | no (`--n 0`) |
+| **d14** | **10,000** | **0.3333** | **30,000** | **yes (`--n 10000`)** |
+
+Only d14 is affected, and only because I scored it with `--n 10000` to save GPU time while the
+D-15 matrix was running. **No published result changes.**
+
+**Fix.** `valid_frac` is now computed before truncation (`src/screen_judge.py`, with the history
+in a comment). d14's `valid_frac` was recomputed exactly from the raw generation files -- it needs
+no model, only a count -- giving 0.9997-1.0000, and both d14 guard sets were rerun.
+
+d14's other dev metrics remain computed on the first 10,000 of 30,000 sequences per round. That
+is an unbiased subsample (generation order is i.i.d. from the model), but it is a smaller budget
+than the published configurations used, and d14 is reported with that noted.
+
+**D-15 is scored with `--n 0`**, matching f1/f2/g1/g2/h1/p13 exactly, and incrementally -- each
+run the moment it finishes -- so the scoring does not pile up against the allocation deadline.
+
+### D-14 final result (two seeds, both guard sets)
+
+| guard set | reported round | note |
+|---|---|---|
+| PRIMARY (pre-registered five) | **2** | predicted 9-13; **prediction failed** |
+| SECONDARY (guard set B, post-hoc) | **6** | all 6 runs; r7 fails on the natural top-0.1% cap for every run, not on the 0.80 complexity constant |
+
+The finer step therefore does **not** clear the cliff under the pre-registered guards. Under
+guard set B it reaches round 6, but the binding constraint there is the natural-activity cap, a
+threshold taken from the data and not from this amendment.
+
+## D-15 deviation: seed 2 is run to round 10, not round 12 (2026-12-22 11:25)
+
+Recorded BEFORE seed 2 starts (seed 2 has not been claimed; `runs_final/.claims15/`
+holds only A_0 A_1 B_0 B_1 C_0 C_1).
+
+Measured cost is 25.7 min/round, not the 24 min I estimated. With two workers
+(GPU 0/1 are the only ones with room for gen_bs=500; GPU 2/3 have ~19 GB free),
+`B_s1`/`A_s1` finish r12 at ~14:50/15:02, and three seed-2 runs at 13 rounds each
+would put the last one at ~02:00 and its scoring at ~02:30 -- no slack against the
+03:00 judge deadline. A 30-minute slip would make seed 2 an incomplete triple and
+drop it entirely, wasting ~11 GPU-hours.
+
+Change: seed 2 only, `rounds=10` (produces r0..r10, 11 rounds) instead of
+`rounds=12`. Seeds 0 and 1 are unchanged at rounds=12 and are already run.
+
+Why this cannot change the reported round. The reported round is
+`max{r : every included run passes all five guards at r}`. `A_s0` fails
+(`o1o2`,`jac`) at r10, r11 and r12, so rounds 10-12 are already inadmissible for
+the whole matrix and the reported round is at most r9 no matter what seed 2 does.
+Running seed 2 to r10 therefore still observes every round that can be selected,
+plus one round of margin. It can only lower the reported round, never raise it,
+which is the direction that cannot favour any arm.
+
+What it does cost: seed 2 contributes no diagnostic trajectory at r11-r12, so the
+"how far can each arm climb before the guards stop it" comparison stays a
+two-seed observation. That is stated as a limitation, not patched later by
+extending seed 2 after seeing its numbers.
+
+New projection: C_s2 ~19:35, B_s2 ~19:45, A_s2 ~00:20, all scored by ~00:50.
+
+## Defect found and fixed: master_table dropped per-run and split dev files (2026-12-22 12:05)
+
+`master_table.collect` loaded exactly one dev file, `results/design/{tag}_dev.json`.
+Two forms of dev output were therefore invisible to it:
+
+* the split file `f1_dev_Cs1.json`, written when `f1_C_s1` was rescored separately;
+* the per-run files `d15_dev_d15_<arm>_s<seed>.json` that `chain_d15.sh` writes.
+
+Effect. Every dev column (`valid_frac`, `dev_oracle1_median`, `dev_oracle1_mean`,
+`dev_oracle2_median`, `dev_reward_mean`, `dev_gap_reward_minus_oracle1`,
+`dev_log_lik_median`) was NaN for `f1_C_s1`, and would have been NaN for all nine
+d15 runs. The DRAKES judge columns -- the four blog metrics -- come from
+`drakes_{tag}.json` and were never affected, so no reported result was wrong; the
+loss was silent missing data in the dev half of the master table.
+
+This did NOT affect round selection: `guards4.py` and `guards_b.py` read the dev
+and own files directly by glob, not through `master_table`.
+
+Fix: glob `{tag}_dev*.json` and merge, matching what the `own_{tag}*.json` loader
+already did. Verified by rebuilding the five published configurations and diffing
+against the previous CSV: identical index (252 rows), the only cells that changed
+are `f1_C_s1`'s 6 rounds x 7 dev columns, all NaN -> populated (42 cells), and
+`pred_activity_median`, `atac_acc_pct`, `kmer3_corr_999`, `jaspar_corr_999` are
+unchanged everywhere. Backups: `src/master_table.py.bak_pre_devglob`,
+`results/tables/design_master.csv.bak_pre_devglob`.
+
+## Operational defect I introduced: editing run_d15.sh while it was executing (2026-12-22 14:55)
+
+Recorded for completeness; **no experimental data was affected**.
+
+What happened. The seed-2 round cap was applied by rewriting `run_d15.sh` in place
+at ~11:25, while `d15_A_s1` and `d15_B_s1` were still executing that very file.
+bash reads a script incrementally and keeps a byte offset into the open file, so
+when those two shells resumed after their python call returned, they read from the
+old offset into the new text and landed mid-comment, executing the fragment
+`change it.` from the line "# and the two missing rounds cannot change it.":
+
+    run_d15.sh: line 16: change: command not found
+
+Impact: none. In both logs the stray line appears strictly after `{'phase': 'done'}`,
+i.e. after `src/design.py` had finished all 13 rounds. The python invocation is the
+last command in the script, so nothing was skipped. Both runs have 13 generation
+files, `done.json`, and `ft_r12_done` / `gen round 12` records. Both were launched
+before the patch and therefore ran with the correct `rounds=12`. The worker's
+`|| echo FAILED` absorbed the 127 exit status, so the queue was not interrupted:
+`C_s2` and `B_s2` launched normally and both read the final file, confirmed live as
+`rounds=10`.
+
+Rule adopted for the rest of this matrix: do not edit `run_d15.sh` again while any
+run is live. `A_s2` has not launched yet and will read the same final file; any
+further change must go into a new file, not an in-place rewrite.
+
+## D-16: success criterion narrowed to C>B and C>DRAKES (2026-12-22 15:55)
+
+Recorded BEFORE the DRAKES judge is run on any d15 output. The judge has not been
+used on d15 or p13; `results/design/drakes_d15.json` does not exist.
+
+Change, at the user's direction: the success criterion for the design aim is now
+
+    (i)  C > B   on the four blog metrics
+    (ii) C > DRAKES published (5.560 / 91.9 / 0.886 / 0.910)
+
+C > A is no longer a success condition.
+
+**This narrowing was made after the dev results were seen, and it removes the one
+comparison that currently looks unfavourable to C.** At the reported round r9 the
+two-seed dev means are A 5.249, B 4.916, C 5.499: C-B = +0.583 with the same sign
+in both seeds, C-A = +0.250 with the sign flipping between seeds (-0.133, +0.633)
+against a within-arm seed spread for A of 1.207. The final report states this
+ordering of events explicitly. It does not present the narrowed criterion as if it
+had been fixed in advance.
+
+What does NOT change:
+
+* **Arm A stays in every results table.** Dropping a comparison from the success
+  criterion is a scoping decision; deleting it from the report would be selective
+  reporting, which the study brief forbids. A is reported alongside B and C with
+  the same metrics, seeds and rounds.
+* **Arm A stays in the guard set, and the reported-round rule is untouched.**
+  `A_s0` is the run that fails (`o1o2`,`jac`) at r10 and therefore caps the matrix
+  at r9. Removing A from the guard computation would raise the reported round to
+  r10 and lift C_s0's dev oracle1 from 5.720 to 6.098 -- a 0.38 gain obtained by
+  changing the selection rule after seeing which run was binding. The rule stays
+  as pre-registered in D-10: the reported round is the largest round at which
+  every included run passes all five guards, A included.
+* **`A_s2` is still run and scored.** It is required for the guard computation and
+  for the complete-triple rule, and A remains a reported arm.
+* The judge is still used exactly once, at the reported round.
+
+Consequence for interpretation. A result of "C > B and C > DRAKES, with C ~ A" is
+reported as: JEPA continued pre-training is reproducibly better than NTP-only
+continued pre-training, and its designed sequences exceed the DRAKES published
+values, while continued pre-training as a whole shows no net gain over the
+original GenomeOcean checkpoint. Those are two separate findings and are reported
+as two separate findings.
+
+## D-16 addendum: what "C > DRAKES" can and cannot mean (2026-12-22 16:10)
+
+Still before the judge touches d15. Analysis below uses only the five published
+configurations' judge outputs.
+
+Criterion (ii) is Pred-Activity > 5.560, as the user originally stated it
+("我们 c > 5.56"). It is NOT a claim on all four blog metrics, and the report must
+not imply otherwise. The other three are reported alongside, unfavourable or not.
+
+Why the distinction matters. Across the 252 published units, naturalness trades
+against activity in exactly the regime d15 is entering:
+
+  fit on activity >= 3.0 (n=89)   3-mer slope -0.038 (r -0.35)
+                                  JASPAR slope -0.014 (r -0.43)
+
+Both slopes are NEGATIVE. The whole-range fit (r ~0.70) that suggests otherwise is
+an artifact of the low-activity end and projects correlations above 1.0, which is
+impossible; it is not used.
+
+Projection at the two-seed dev level (eval activity ~6.06):
+
+  Pred-Activity   ~6.06   vs 5.560   likely PASS
+  ATAC-Acc        86-89   vs 91.9    likely FAIL  (max EVER observed: 85.2)
+  3-mer Corr      0.79-0.86 vs 0.886 likely FAIL
+  JASPAR Corr     0.855-0.859 vs 0.910 likely FAIL
+
+So the expected honest result is: C exceeds DRAKES on activity while remaining
+below it on ATAC accuracy and on both motif-fidelity measures. DRAKES attains high
+activity and high naturalness together; best-of-N distillation on an autoregressive
+backbone buys activity by spending naturalness. That is a limitation of our design
+method, not of arm C, and it is reported as such.
+
+KL anchor ruled out as a remedy, from existing data, not a new run. g1 and g2 share
+the DRAKES-ft scorer and differ only by the KL anchor. At MATCHED activity the
+anchor changes nothing:
+
+  act bin   d(ATAC)   d(JASPAR)   d(3-mer)
+  [1,2)      -0.51     -0.000      +0.005
+  [2,3)      +1.07     +0.004      -0.012
+  [3,4)      -2.35     +0.002      -0.006
+  [4,5)      +1.50     -0.006      -0.016
+
+No consistent sign, all within noise. A d15+KL variant is therefore NOT run; the
+GPU time is left to finishing seed 2. Recorded so the absence of that experiment is
+a documented decision rather than an omission.
