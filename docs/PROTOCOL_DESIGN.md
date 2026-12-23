@@ -1554,3 +1554,71 @@ to a given activity, not a higher ceiling. Escaping that needs a different optim
 not a different setting of this one. Nothing in this study measures that.
 
 No further runs are launched on this question.
+
+## D-26 — a confound in k1, and the experiment that actually tests selectivity (2026-12-23 07:15)
+
+**Correction to D-22, D-24 and D-25.** Those entries concluded that target (ii) is "not
+reachable by this design method at any setting of this knob". That claim is too strong,
+because `k1` did not vary one knob. It changed selectivity from 1-in-250 to 1-in-1250 by
+**shrinking the kept set** from 600 to 120, holding the generation pool at 150,000. So
+"more selective" and "fewer kept sequences" moved together, and the two have opposite
+effects. Prompted by a goal check, I separated them from data already on disk.
+
+**Selectivity accelerates the climb, and strongly.** dev oracle1 median by round, all at
+a matched gradient budget of 3,000 sample-passes:
+
+| config | r1 | r2 | r3 | r4 | r5 |
+|---|---|---|---|---|---|
+| 1-in-250, keep 600, 5 ep (`d15_C_s0`) | 1.312 | 2.793 | 3.411 | 3.902 | 4.351 |
+| 1-in-417, keep 120, 25 ep (`d23` kl=0) | 1.205 | 2.408 | 4.147 | 4.699 | 4.637 |
+| 1-in-1250, keep 120, 25 ep (`k1_C_s0`) | 1.478 | 2.752 | **4.826** | **5.367** | **5.592** |
+
+`k1` passes 5.560 at round 5. `d15` needs roughly ten rounds to approach it. The
+acceleration is large and monotone in selectivity.
+
+**The collapse is caused by the kept-set size, not by the selectivity.** Same gradient
+budget, 5x the kept set:
+
+| config | r2 | r3 | r4 | r5 |
+|---|---|---|---|---|
+| keep 120, 25 ep — jac / dup | 0.007 / 0.043 | 0.149 / 0.475 | 0.651 / 0.629 | 0.507 / 0.693 |
+| keep 600, 5 ep — jac / dup | 0.005 / **0.000** | 0.006 / **0.000** | 0.008 / **0.000** | 0.010 / **0.000** |
+
+600 kept sequences over 5 epochs never produce a single duplicate. 120 over 25 epochs
+memorise. Nothing here implicates selectivity in the collapse.
+
+**So the knob was never cleanly tested.** The untested cell is high selectivity at a
+kept-set size already known to be safe, which requires scaling the generation pool
+instead of shrinking the kept set.
+
+### Pre-registration (written before any run of this configuration)
+
+Arms B and C, paired seeds. `n_gen` 150,000 -> **750,000**, `top_frac` set so the kept
+set is **600** (1-in-1250, matching `k1`'s selectivity), `round_epochs` **5** (matching
+`d15`). Gradient budget per round unchanged at 3,000 sample-passes; kept-set size and
+epochs identical to the configuration that never collapsed; the only change from `d15`
+is a 5x larger generation pool. Warm-start from the `d15` adapted checkpoints. 6 rounds.
+Same five guards, same reported-round rule over the included runs, same dev oracles.
+
+**Prediction.** The climb tracks `k1` rather than `d15` (crossing 5.560 near round 5),
+diversity tracks `d15` (jac <= 0.02, zero duplicates), and because the loop has not
+converged at that round, C still leads B — the matched-activity lead grows with
+selectivity (+0.251 at 1-in-50, +0.438 at 1-in-250).
+
+**Falsifiers, either of which closes target (ii) for good.**
+1. Diversity collapses anyway at kept=600 — then selectivity itself drives the collapse
+   and the knob is closed, this time without a confound.
+2. Diversity holds and activity crosses 5.560, but C - B at that round is within noise
+   as it is at `d15` round 9 — then the catch-up is driven by activity level rather than
+   round count, and no scheduling of this loop can separate the arms at high activity.
+
+Either outcome is reportable and settles the question. A result counts only if the
+DRAKES judge, run once at the guard-determined round, shows C > 5.560 **and** C > B
+across paired seeds.
+
+**Not run: out of compute.** 750,000 sequences per round is about 100 minutes of
+generation; six rounds is roughly 10 GPU-hours per run, about 11 hours wall-clock for a
+B/C pair on two GPUs, and three paired seeds would be about 33 GPU-hours. The current
+allocation has 49 minutes left, so starting it would only produce a run killed mid-round.
+The launcher is `scripts/design_loop_wide.sh`, ready to submit. This is a real blocker,
+not a conclusion: target (ii) is **unresolved**, not closed.

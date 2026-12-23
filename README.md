@@ -222,9 +222,11 @@ because the collapse appears in all three runs that did finish, including the un
 The failure arrives in **both arms**, so it is a property of best-of-N distillation, not of the
 JEPA checkpoint: 120 kept sequences cannot constrain 25 epochs of fine-tuning. Combined with D-19
 — where many rounds let B converge to the same scorer optimum and the C−B lead decays to zero —
-both directions out of the trade-off are now closed. Target (ii) is **not reachable by this design
-method at any setting of this knob**, which is a stronger and more useful statement than the
-budget estimate it replaces.
+this looked at the time like both directions out of the trade-off being closed.
+
+**That reading was wrong, and the correction is below**: this configuration changed selectivity
+*and* kept-set size together, and only the second one causes the collapse. What this run actually
+establishes is narrower — that a kept set of 120 cannot constrain 25 epochs of fine-tuning.
 
 #### The anchor that prevents the collapse also prevents the climb (`d23`)
 
@@ -298,12 +300,40 @@ at 3.6–4.0 activity against a target of 5.560 (C is highest on seed 0 at 3.951
 to JEPA, but nowhere near the level). Reaching 5.560 by selection alone would need a tail orders of
 magnitude further out.
 
-Five directions are now closed — more rounds, higher selectivity, higher selectivity with an
-anchor, selectivity as a continuous knob, and selection with no distillation — and the cause is
-identified rather than observed: distillation against a fixed scorer converges to that scorer's
-optimum from any starting point, so a better starting model buys **fewer rounds to a given
-activity, not a higher ceiling**. Escaping that needs a different optimiser, not a different
-setting of this one.
+#### A confound in `k1`, and the experiment that actually tests selectivity
+
+The paragraphs above concluded that target (ii) is out of reach "at any setting of this knob".
+**That claim is too strong, and the error is mine.** `k1` did not vary one knob. It reached
+1-in-1250 selectivity by *shrinking the kept set* 600 → 120 at a fixed 150,000-sequence pool, so
+"more selective" and "fewer kept sequences" moved together — and they have opposite effects.
+Separating them, from data already on disk:
+
+**Selectivity accelerates the climb, sharply.** dev activity by round, all at a matched gradient
+budget of 3,000 sample-passes:
+
+| config | r1 | r2 | r3 | r4 | r5 |
+|---|---|---|---|---|---|
+| 1-in-250, keep 600, 5 ep (`d15`) | 1.312 | 2.793 | 3.411 | 3.902 | 4.351 |
+| 1-in-417, keep 120, 25 ep (`d23`) | 1.205 | 2.408 | 4.147 | 4.699 | 4.637 |
+| 1-in-1250, keep 120, 25 ep (`k1`) | 1.478 | 2.752 | **4.826** | **5.367** | **5.592** |
+
+`k1` passes the DRAKES activity at round 5; `d15` needs about ten rounds to approach it.
+
+**The collapse comes from the kept-set size, not the selectivity.** At the same gradient budget,
+600 kept sequences over 5 epochs produce **zero** duplicates at every round, while 120 over 25
+epochs reach 47.5% by round 3. Nothing implicates selectivity in the collapse.
+
+So the cell that matters — high selectivity at a kept-set size already known to be safe — was
+never tested. It needs a *larger generation pool*, not a smaller kept set: 750,000 generated,
+600 kept, 5 epochs. That is `scripts/design_loop_wide.sh`, pre-registered in D-26 with both
+falsifiers, and **not run: it is ~10 GPU-hours per run and the allocation ended**. Target (ii)
+is therefore **unresolved**, not closed.
+
+What *is* established is the mechanism behind the catch-up: distillation against a fixed scorer
+converges to that scorer's optimum from any starting point, so a better starting model buys
+**fewer rounds to a given activity, not a higher ceiling**. Whether that leaves room for the arms
+to separate at high activity depends on reaching it fast enough that the loop has not converged —
+which is exactly what the untested configuration is designed to find out.
 
 #### A disclosure
 
