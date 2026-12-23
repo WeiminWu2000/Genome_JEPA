@@ -1447,7 +1447,10 @@ stand-in for 150k/0.0008 at the same kept-set size of 120.
 | 0.02 | 0.0051 | 0.0212 | **0.6527** | **0.6481** | 0.8944 |
 | 0.2  | 0.0053 | 0.0081 | 0.0087 | 0.0143 | **0.0000** |
 
-kl=0.2 holds diversity at every round and produces no exact duplicates at all.
+kl=0.2 holds diversity at every round and essentially stops the memorisation: 2 exact duplicates
+in 49,852 sequences at r4, none at any other round, against 0.8224 for the control. (An earlier
+draft of this entry said "no exact duplicates at all"; the r5 cell is exactly 0 but the r4 cell is
+4.01e-05, so the stronger claim was wrong and is corrected here.)
 Prediction (3) of D-23 is confirmed; prediction (2) is confirmed (0.02 is too weak, and
 in fact collapses harder than the control — within-run noise at this sample size, not a
 reversal worth interpreting).

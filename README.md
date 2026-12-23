@@ -248,8 +248,9 @@ The control works: `kl=0` at the reduced budget collapses on schedule, one round
 | 0.02 | 0.005 | 0.021 | **0.653** | **0.648** | 0.894 |
 | **0.2** | 0.005 | 0.008 | 0.009 | 0.014 | **0.000** |
 
-`kl=0.2` holds diversity at every round and emits **no exact duplicate at all**. The anchor works
-exactly as advertised.
+`kl=0.2` holds diversity at every round and essentially stops the memorisation: **2 exact
+duplicates in 49,852 sequences** at round 4 and none at any other round, against 82% for the
+control. The anchor works exactly as advertised.
 
 It does not help. The pre-registered falsifier was written as "no anchor strength keeps diversity
 under the threshold *while reward still climbs*", and `kl=0.2` satisfies that as written — dev
