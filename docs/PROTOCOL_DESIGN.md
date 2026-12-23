@@ -1188,3 +1188,48 @@ DRAKES than at round 4, because the method spends naturalness to buy activity.
 
 This is reported as the result.  The two targets are not simultaneously reachable with
 this design method, and that is a property of the method, demonstrable from the trajectory.
+
+## D-19 — every analysis variant, so the negative half of the result cannot be blamed on one choice (2026-12-23 03:05)
+
+The two targets are (i) C > B and (ii) C above the published DRAKES activity of 5.560.  Below is
+every defensible way to read the d15 matrix, including the ones that are post-hoc and the ones that
+are maximally favourable to the hypothesis.  The judge was used once, over rounds 0-10, before any
+of these rounds was known, so none of this re-uses it.
+
+    analysis variant                          round  C activity  >5.560      C-B  seeds       p   both?
+    primary: all 9, pre-registered guard          4       4.291      no   +0.685    3/3   0.150   no
+    all 9, guard set B                            4       4.291      no   +0.685    3/3   0.150   no
+    all 9, corrected guard (D-18)                 4       4.291      no   +0.685    3/3   0.150   no
+    B and C only, pre-registered guard            8       5.754     yes   +0.277    2/3   0.530   no
+    B and C only, corrected guard                 9       5.942     yes   +0.015    2/3   0.978   no
+    drop the one collapsing run, corrected        9       5.942     yes   +0.015    2/3   0.978   no
+
+**No variant satisfies both.**  Where C clears DRAKES on activity, the advantage over plain CPT is
++0.015 to +0.277 and never in all three seeds; where the advantage is in all three seeds, C is at
+4.291.  This is not an artefact of the broken oracle guard (corrected, same answer), of the single
+collapsing run `d15_A_s2` (excluded, same answer), of the round-coupling rule (B/C-only tested), or
+of the guard-set definition (set B tested).
+
+### The one framing that is kinder, and its limit
+
+Per seed, at the round where that seed's C run crosses 5.560:
+
+    seed 0   crosses at r5.97   B there 5.170   C - B  +0.390
+    seed 1   crosses at r5.78   B there 4.491   C - B  +1.069
+    seed 2   never crosses      (C max 4.896 at r10)
+
+Two of three seeds do reach DRAKES-level activity while still leading their paired baseline.  The
+fixed-round means hide this because seed 2's C run is weak throughout.  This is recorded as an
+observation, not promoted to a result: selecting the round per seed is exactly the freedom the
+uniform-round rule exists to remove, and n = 2 of 3 is not a demonstration.
+
+### Why more compute would not settle it inside this allocation
+
+The binding constraint is not the seed count.  At any round the matrix can legitimately be reported
+at, mean activity is below 5.560; at any round where it is above, B has caught up.  Raising
+selection pressure does widen the lead at matched activity -- at activity 3.0 the C-B gap is +0.251
+at 1-in-50 selectivity (g1) against +0.438 at 1-in-250 (d15) -- but within d15 that gap still decays
+from +0.653 at activity 4.5 to +0.259 at 5.56.  A configuration selective enough to reach 5.560 in
+four or five rounds would need roughly 750k candidates per round, about 2.2 h per round per run, or
+~99 GPU-hours for a three-seed matrix.  The allocation has ~6 h left.  Not attempted; recorded as
+the experiment that would be needed.

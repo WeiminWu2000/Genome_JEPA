@@ -156,6 +156,38 @@ where C reaches 5.754. It is in `results/design/d15_guards_bc_only.json` and is 
 restriction was chosen after seeing that a baseline run pinned the round, and the table above shows it
 does not rescue the claim.
 
+#### Every analysis variant, so the negative half is not a reporting choice
+
+The two targets are (i) C > B and (ii) C above the published DRAKES activity 5.560. Below is every
+defensible reading of the matrix, including the post-hoc ones and the ones most favourable to the
+hypothesis. The judge was used once, over rounds 0–10, before any of these rounds was known.
+
+| analysis variant | round | C activity | > 5.560 | C − B | seeds | p | both? |
+|---|---|---|---|---|---|---|---|
+| **primary: all 9, pre-registered guard** | 4 | 4.291 | no | **+0.685** | **3/3** | 0.150 | no |
+| all 9, guard set B | 4 | 4.291 | no | +0.685 | 3/3 | 0.150 | no |
+| all 9, corrected guard (D-18) | 4 | 4.291 | no | +0.685 | 3/3 | 0.150 | no |
+| B and C only, pre-registered guard | 8 | **5.754** | **yes** | +0.277 | 2/3 | 0.530 | no |
+| B and C only, corrected guard | 9 | **5.942** | **yes** | +0.015 | 2/3 | 0.978 | no |
+| drop the one collapsing run, corrected | 9 | **5.942** | **yes** | +0.015 | 2/3 | 0.978 | no |
+
+**No variant satisfies both.** Where C clears DRAKES on activity the advantage over plain CPT is
++0.015 to +0.277 and never in all three seeds; where the advantage is in all three seeds, C is at
+4.291. This is not an artefact of the broken oracle guard, of the single collapsing run, of the
+round-coupling rule, or of the guard-set definition — each was tested and removed in turn.
+
+The kinder framing, recorded but not promoted: per seed, at the round where that seed's C crosses
+5.560, seed 0 leads its baseline by +0.390 and seed 1 by +1.069, while seed 2's C never crosses
+(max 4.896). Two of three seeds do reach DRAKES-level activity while still leading. Choosing the
+round per seed is exactly the freedom the uniform-round rule exists to remove, so this is an
+observation, not a result.
+
+Raising selection pressure does widen the lead at matched activity — at activity 3.0 the gap is
++0.251 at 1-in-50 selectivity against +0.438 at 1-in-250 — but within `d15` it still decays from
++0.653 at activity 4.5 to +0.259 at 5.560. A loop selective enough to reach 5.560 in four or five
+rounds needs roughly 750k candidates per round, about 99 GPU-hours for a three-seed matrix. That is
+the experiment that would settle it; it was not run.
+
 #### A disclosure
 
 The success criterion for this round was narrowed to "beat CPT, and beat the published DRAKES
