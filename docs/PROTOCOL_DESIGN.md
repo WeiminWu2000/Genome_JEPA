@@ -272,12 +272,6 @@ whether the activity gains measured on our own oracles survive a reward model th
 Each configuration's reported rounds follow D-7/D-8: every round at which all nine of its runs pass the five
 guards, with the largest carrying the headline.
 
----
-
-*Amendments past this point govern later design configurations that are not part of the experiment
-reported in `reports/REPORT_MAIN.md`, and are omitted here. The reported round for this experiment
-(round 5) follows from the D-7 guards above, reproducible with `src/guards4.py`.*
-
 ## Amendment D-10 — round 4: DRAKES' own in-loop reward model (2026-12-19, written before any round-4 run)
 
 **Motivation.** Rounds 2-3 drove the loop with reward models we trained ourselves (test Pearson 0.691 and
@@ -1062,3 +1056,48 @@ anchor changes nothing:
 No consistent sign, all within noise. A d15+KL variant is therefore NOT run; the
 GPU time is left to finishing seed 2. Recorded so the absence of that experiment is
 a documented decision rather than an omission.
+
+## D-17 — D-15 reporting rounds, fixed before the judge is run (2026-12-22 23:35)
+
+All nine runs are scored.  The two reporting rounds below are written down here, with the
+guard JSONs on disk, BEFORE the DRAKES judge is invoked.  Neither may be revised afterwards.
+
+### Primary (pre-registered, D-10 rule, unchanged)
+
+Guard set = every run in the matrix (nine runs, three complete triples).
+
+    REPORTED ROUND = 4        results/design/d15_guards.json
+
+The round collapsed from the two-seed value of 9 because `d15_A_s2` trips the
+oracle-agreement guard from round 5 onward:
+
+    r3  o1 3.130  o2 2.833  |diff| 0.297  pass
+    r4  o1 3.682  o2 3.142  |diff| 0.539  pass
+    r5  o1 5.818  o2 3.542  |diff| 2.276  TRIP
+    r6  o1 6.377  o2 3.719  |diff| 2.658  TRIP
+
+This is the guard doing its job: A_s2 climbs on oracle1 without oracle2 corroborating it.
+`d15_B_s2` additionally trips the same guard at r9 (|diff| 1.195).
+
+### Secondary (POST-HOC, labelled as such, never the headline)
+
+Guard set restricted to the two arms the claim is about (B and C; six runs).
+
+    REPORTED ROUND = 8        results/design/d15_guards_bc_only.json
+
+Motivation: D-16 narrowed the criterion to C vs B and C vs DRAKES, but D-10 defines the
+guard set as the whole matrix, so A's runs still gate the primary round.  This restriction
+was NOT pre-registered and is decided after seeing that A_s2 pins the primary round to 4.
+It is therefore reported as a sensitivity analysis only.  The primary number is the r4 one.
+
+Note the restriction is not free to C: at r4 the paired C-B differences are
++0.623 / +0.552 / +0.097 (3/3 positive, mean +0.424), while at r8 they are
++0.424 / +0.858 / -0.461 (2/3, mean +0.274).  The post-hoc set is WEAKER for C on
+consistency, so this is not a choice made to favour the hypothesis.
+
+### Deviation: judge span
+
+`finalize_d15.sh` judges rounds 0..R.  It is run here with rounds 0..10 instead, in a
+single invocation, so that the secondary round 8 is covered without a second judge run.
+The judge is still used exactly once.  Both reporting rounds are fixed above, in files,
+before it starts; no round may be chosen after seeing judge output.
