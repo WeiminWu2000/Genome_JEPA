@@ -320,8 +320,10 @@ budget of 3,000 sample-passes:
 `k1` passes the DRAKES activity at round 5; `d15` needs about ten rounds to approach it.
 
 **The collapse comes from the kept-set size, not the selectivity.** At the same gradient budget,
-600 kept sequences over 5 epochs produce **zero** duplicates at every round, while 120 over 25
-epochs reach 47.5% by round 3. Nothing implicates selectivity in the collapse.
+600 kept sequences over 5 epochs produce **zero** duplicates through round 9, while 120 over 25
+epochs reach 47.5% by round 3. (The less selective loop does narrow eventually — 0.08% duplicates
+at round 11, 1.3% at round 12, with the diversity safeguard crossed at round 11 — but only long
+after the rounds at issue here.) Nothing implicates selectivity in the collapse.
 
 So the cell that matters — high selectivity at a kept-set size already known to be safe — was
 never tested. It needs a *larger generation pool*, not a smaller kept set: 750,000 generated,

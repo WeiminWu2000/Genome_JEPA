@@ -1584,8 +1584,10 @@ budget, 5x the kept set:
 | keep 120, 25 ep — jac / dup | 0.007 / 0.043 | 0.149 / 0.475 | 0.651 / 0.629 | 0.507 / 0.693 |
 | keep 600, 5 ep — jac / dup | 0.005 / **0.000** | 0.006 / **0.000** | 0.008 / **0.000** | 0.010 / **0.000** |
 
-600 kept sequences over 5 epochs never produce a single duplicate. 120 over 25 epochs
-memorise. Nothing here implicates selectivity in the collapse.
+600 kept sequences over 5 epochs produce no duplicate through r9 (0.00002 at r10, 0.0008
+at r11, 0.0129 at r12, with jac crossing 0.10 at r11). 120 over 25 epochs memorise by r3.
+An earlier draft of this entry said "never produce a single duplicate", which is true only
+through r9 and is corrected here. Nothing implicates selectivity in the collapse.
 
 **So the knob was never cleanly tested.** The untested cell is high selectivity at a
 kept-set size already known to be safe, which requires scaling the generation pool
