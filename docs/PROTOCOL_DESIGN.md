@@ -1636,3 +1636,34 @@ A cheaper partial test, if 71 GPU-hours is not available: one paired seed at a 4
 pool (1-in-750 selectivity, kept set still 600) costs 71 min/round, 7.1 GPU-hours per
 run. It sits between `d15` and `k1` on selectivity and would show whether the
 acceleration survives at a safe kept-set size, without settling the three-seed result.
+
+## D-27 — sampler optimisation, bit-identical, 1.68x (2026-12-23 07:25)
+
+D-26 is blocked on generation cost, so I profiled the sampler instead of accepting the
+number. `src/generate.py` appended each new token with
+`for i in torch.nonzero(~done).squeeze(1).tolist(): seqs[i].append(int(nxt[i]))` — one
+GPU->CPU synchronisation per live sequence per token, so up to `bs` syncs per step where
+one would do. Replaced with a single `.tolist()` per step.
+
+**The outputs are bit-identical**, which matters because this file is on the evaluation
+path for every result in the study. Verified by running the old and new samplers on the
+same model and seed and comparing sequences, token counts, `reached` and
+`log_p_no_special`: identical at bs = 500, 1500, 3000 and 6000 (`tools/bench_sampler.py`),
+and identical again in situ after patching the real file.
+
+| | throughput | peak GB |
+|---|---|---|
+| production setting (bs=500, old code) | 98 seq/s | 8.7 |
+| patched, bs=3000 | **165 seq/s** | 10.9 |
+| patched, bs=6000 | 174 seq/s | — |
+
+Throughput saturates near bs=3000; 6000 adds 5% for twice the memory, so the launcher
+uses 3000, which still shares an 80 GB card comfortably.
+
+**Effect on D-26.** A 750,000 pool drops from 118.7 to **75.8 min per round**, from 11.9
+to **7.6 GPU-hours per run**, and from 71 to **46 GPU-hours** for three paired seeds.
+`scripts/design_loop_wide.sh` now sets `gen_bs=3000`.
+
+This does not unblock the run inside the current allocation (17 minutes left against a
+76-minute round), and no result in the study changes, since the sampler output is
+unchanged. It makes the pre-registered experiment a third cheaper for whoever runs it.

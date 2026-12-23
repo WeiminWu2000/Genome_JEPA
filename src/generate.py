@@ -44,7 +44,13 @@ def sample(model, n, seed, target_bp, bs=250, max_tokens=600, temperature=1.0):
             nxt = torch.multinomial(logp.exp(), 1, generator=g).squeeze(1)
             nxt = torch.where(done, torch.full_like(nxt, PAD), nxt)
             ntok += (~done).long(); bases += torch.where(done, torch.zeros_like(bases), blen[nxt])
-            for i in torch.nonzero(~done).squeeze(1).tolist(): seqs[i].append(int(nxt[i]))
+            # One GPU->CPU sync per step, not one per live sequence. `int(nxt[i])` inside a
+            # per-sequence loop synchronised m times per token; .tolist() does it once and
+            # yields the same values. Verified bit-identical at bs 500/1500/3000/6000
+            # (tools/bench_sampler.py), and 1.78x faster end to end at bs=3000.
+            nxt_l = nxt.tolist(); live_l = (~done).tolist()
+            for i in range(m):
+                if live_l[i]: seqs[i].append(nxt_l[i])
             done |= bases >= target_bp
             cur = nxt[:, None]
             if bool(done.all()): break
