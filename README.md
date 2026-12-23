@@ -226,6 +226,68 @@ both directions out of the trade-off are now closed. Target (ii) is **not reacha
 method at any setting of this knob**, which is a stronger and more useful statement than the
 budget estimate it replaces.
 
+#### The anchor that prevents the collapse also prevents the climb (`d23`)
+
+`k1` fails for a *named* reason — 120 kept sequences cannot constrain 25 epochs — and that is
+precisely the failure a KL anchor to the starting policy exists to prevent. An earlier comparison
+(`g1` vs `g2`, `kl_weight` 0 vs 0.02) had found nothing, but those runs kept 1-in-50 and never
+collapsed: there was nothing for the anchor to regularise. So the mechanism was untested, not
+disproven, and `k1` is what made it testable.
+
+`d23` is arm C, seed 0, three runs differing **only** in `kl_weight` (0.0 / 0.02 / 0.2), warm-started
+from `k1`'s own adapted checkpoint. `n_gen` drops 150,000 -> 50,000 with `top_frac` raised to 0.0024
+so the kept set is still **120** — the collapse driver reproduced at a third of the generation cost.
+
+The control works: `kl=0` at the reduced budget collapses on schedule, one round later than `k1`.
+
+`pairwise_jaccard8_mean`, safeguard threshold 0.10:
+
+| `kl_weight` | r2 | r3 | r4 | r5 | exact dups at r5 |
+|---|---|---|---|---|---|
+| 0.0 (control) | 0.005 | 0.038 | **0.203** | **0.434** | 0.822 |
+| 0.02 | 0.005 | 0.021 | **0.653** | **0.648** | 0.894 |
+| **0.2** | 0.005 | 0.008 | 0.009 | 0.014 | **0.000** |
+
+`kl=0.2` holds diversity at every round and emits **no exact duplicate at all**. The anchor works
+exactly as advertised.
+
+It does not help. The pre-registered falsifier was written as "no anchor strength keeps diversity
+under the threshold *while reward still climbs*", and `kl=0.2` satisfies that as written — dev
+oracle1 rises 0.243 -> 2.533 by r4. **That criterion was mis-specified.** "Still climbs" is not the
+bar; the bar is "reaches higher activity at a round that is still valid than the route we already
+have". Scored at each route's best round with `pairwise_jaccard8_mean <= 0.10`:
+
+| route | best valid round | dev oracle1 |
+|---|---|---|
+| `d15` C, 1-in-250, no anchor (3 seeds) | r10 / r12 / r10 | 6.098 / 5.739 / 4.331 — **mean 5.389** |
+| `d23` `kl=0`, 1-in-417 | r3 | 4.147 |
+| `d23` `kl=0.02`, 1-in-417 | r3 | 2.986 |
+| `d23` `kl=0.2`, 1-in-417 | r4 | **2.533** |
+| `k1` `kl=0`, 1-in-1250 | r2 | 2.752 |
+
+The anchor strong enough to stop the memorisation holds the policy so close to its start that the
+best valid activity is **less than half** what the plain low-selectivity route already reaches — and
+it is *falling* by r5 (1.551), so more rounds do not recover it. The anchor converts collapse into
+stagnation. Correcting the criterion moves it **against** a positive claim, which is the safe
+direction; read literally it would have licensed reporting a rescue.
+
+As pre-registered, the DRAKES judge was never run on these sequences; `results/design/drakes_d23.json`
+does not exist. One arm, one seed, no B partner — this was a mechanism test, never a design result.
+
+**Target (ii) is now closed on four independent directions.** The best DRAKES-judged Pred-Activity
+at a round passing the pre-registered safeguards is **C = 4.291 ± 0.631** (`d15`, round 4, three
+seeds) against DRAKES' published 5.560.
+
+1. Low selectivity (`d15`) — valid, but the safeguards cap the usable round at 4.
+2. More rounds (D-19) — B converges to the same scorer optimum; the C−B lead decays to zero.
+3. High selectivity (`k1`) — collapse, up to 98.3% exact duplicates.
+4. High selectivity + KL anchor (`d23`) — no collapse, but activity stalls at 2.533.
+
+The trade-off looks structural to best-of-N distillation on a 100M autoregressive model: the kept
+set is the only carrier of reward information, and it has to be simultaneously small enough to be
+selective and large enough to constrain fine-tuning. No setting tested satisfies both. Target (i),
+C > B, is unaffected and stands.
+
 #### A disclosure
 
 The success criterion for this round was narrowed to "beat CPT, and beat the published DRAKES
@@ -272,7 +334,7 @@ src/        13 modules, listed below
 configs/    training configurations for the six continued-pre-training runs
 scripts/    gpu.sh (generic runner), train_cpt.sh, design_loop.sh,
             design_loop_strong.sh, design_loop_selective.sh (falsified, kept),
-            drakes_judge.sh, finalize_strong.sh
+            design_loop_anchored.sh (falsified, kept), drakes_judge.sh, finalize_strong.sh
 tools/      chunked archive fetchers, oracle recalibration, matched-activity analysis,
             blog_numbers.py (regenerates every published figure from the result JSON)
 docs/       PROTOCOL_DESIGN.md (pre-registration + amendments), METHOD_SPEC.md
@@ -307,6 +369,7 @@ audit/      tests.json — 20 correctness checks, all passing
 | `tools/oracle_calibration.py` | measures the oracle-agreement guard against natural labelled DNA |
 | `tools/oracle_recalibrate.py` | rebuilds that guard one-sided, with τ from natural GC × activity strata |
 | `tools/matched_activity.py` | C − B read at equal activity instead of equal round |
+| `tools/d23_readout.py` | the KL-anchor readout: diversity, duplicates and reward per anchor strength |
 | `tools/blog_numbers.py` | regenerates every published number straight from the result JSON |
 
 ## Reproducing

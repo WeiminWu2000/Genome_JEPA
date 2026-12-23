@@ -1,0 +1,77 @@
+{
+ "d23_kl020_C_s0": {
+  "0": {
+   "n": 50000,
+   "valid_frac": 1.0,
+   "oracle1_median": 0.24262139201164246,
+   "oracle1_mean": 0.4195172190666199,
+   "oracle1_p90": 1.20042085647583,
+   "oracle2_median": 0.36450690031051636,
+   "oracle2_mean": 0.4505521059036255,
+   "reward_mean": 0.4141585898353253,
+   "gap_reward_minus_oracle1": -0.005358629231294598,
+   "log_lik_median": -258.54052734375
+  },
+  "1": {
+   "n": 49819,
+   "valid_frac": 0.99638,
+   "oracle1_median": 0.9379458427429199,
+   "oracle1_mean": 1.3119268417358398,
+   "oracle1_p90": 3.1656289100646973,
+   "oracle2_median": 1.092526912689209,
+   "oracle2_mean": 1.31795334815979,
+   "reward_mean": 1.3280296775773703,
+   "gap_reward_minus_oracle1": 0.016102835841530494,
+   "log_lik_median": -250.01663208007812
+  },
+  "2": {
+   "n": 49793,
+   "valid_frac": 0.99586,
+   "oracle1_median": 1.8829543590545654,
+   "oracle1_mean": 2.070225954055786,
+   "oracle1_p90": 4.025020122528076,
+   "oracle2_median": 2.0275161266326904,
+   "oracle2_mean": 2.0952682495117188,
+   "reward_mean": 2.1406075307203136,
+   "gap_reward_minus_oracle1": 0.07038157666452749,
+   "log_lik_median": -253.8800048828125
+  },
+  "3": {
+   "n": 49871,
+   "valid_frac": 0.99742,
+   "oracle1_median": 2.4702811241149902,
+   "oracle1_mean": 2.5834498405456543,
+   "oracle1_p90": 4.579383850097656,
+   "oracle2_median": 2.6433613300323486,
+   "oracle2_mean": 2.7389440536499023,
+   "reward_mean": 2.7663153710890525,
+   "gap_reward_minus_oracle1": 0.18286553054339816,
+   "log_lik_median": -253.03375244140625
+  },
+  "4": {
+   "n": 49852,
+   "valid_frac": 0.99704,
+   "oracle1_median": 2.533018112182617,
+   "oracle1_mean": 2.6499738693237305,
+   "oracle1_p90": 4.7382097244262695,
+   "oracle2_median": 2.706068754196167,
+   "oracle2_mean": 2.83951473236084,
+   "reward_mean": 3.0303635318046043,
+   "gap_reward_minus_oracle1": 0.3803896624808738,
+   "log_lik_median": -255.06272888183594
+  },
+  "5": {
+   "n": 49963,
+   "valid_frac": 0.99926,
+   "oracle1_median": 1.551436185836792,
+   "oracle1_mean": 1.7801837921142578,
+   "oracle1_p90": 3.5107622146606445,
+   "oracle2_median": 1.6280244588851929,
+   "oracle2_mean": 1.7696224451065063,
+   "reward_mean": 2.957589218143273,
+   "gap_reward_minus_oracle1": 1.177405426029015,
+   "log_lik_median": -255.26239013671875
+  }
+ },
+ "seconds": 104.4879744052887
+}

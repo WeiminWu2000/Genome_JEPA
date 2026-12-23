@@ -1387,3 +1387,108 @@ first and arrives in **both** arms.
   B converges to the same scorer optimum and the C-B lead decays to zero, D-19) or high
   selectivity (where the generator collapses, D-22).  Both failure modes are properties of the
   design method, not of the JEPA checkpoint.
+
+## D-23 — does a KL anchor reopen the high-selectivity route?  Pre-registered 2026-12-23 05:10
+
+D-22 closed the selectivity route because the generator collapses: 120 kept sequences cannot
+constrain 25 epochs of fine-tuning, so the model memorises them.  That is exactly the failure a KL
+anchor to the round-0 policy exists to prevent, and `design.py` already implements one
+(`kl_weight` > 0 adds `kl_w * KL(policy || adapted)` on the kept set, D-11).
+
+The earlier KL comparison (g1 `kl_weight`=0 vs g2 `kl_weight`=0.02) found no difference, but those
+runs kept 1 in 50 and never collapsed — there was nothing for the anchor to regularise.  The
+question here is new: **in the regime where the loop does collapse, does the anchor prevent it?**
+
+If it does, high selectivity becomes usable, and high selectivity is where the matched-activity
+JEPA lead is largest (+0.251 at 1-in-50, +0.438 at 1-in-250).  If it does not, the route is closed
+for good and best-of-N distillation cannot reach 5.560 with a valid sequence set at any setting.
+
+**Design.**  Arm C, seed 0, three runs differing only in `kl_weight`: **0.0** (control), **0.02**
+(the value already used in g2, so it is not a newly tuned parameter) and **0.2** (ten times
+stronger).  `n_gen` drops 150,000 -> 50,000 with `top_frac` raised 0.0008 -> 0.0024 so the kept set
+is still **120** and `round_epochs` is still **25**: the collapse driver (120 sequences, 25 epochs)
+is reproduced exactly while generation costs a third as much.  6 rounds (r0..r5); k1 collapsed at
+round 3.  Warm-started from the same `adapted.pt`, so round 0 is again a fixed point.
+
+**Primary readout, fixed now:** `pairwise_jaccard8_mean` at round 3 and round 4, against the 0.10
+safeguard threshold, and `exact_duplicate_frac` over the same rounds.
+
+**Pre-registered predictions.**
+1. The `kl_weight`=0 control reproduces the collapse at the reduced generation budget
+   (jaccard8 > 0.10 by round 3-4).  If it does not, the cheaper configuration is not a valid
+   stand-in and nothing here transfers to k1.
+2. `kl_weight`=0.02 is too weak in this regime and still collapses.
+3. `kl_weight`=0.2 holds diversity under 0.10 through round 4, at the cost of a lower reward
+   trajectory.
+4. **Falsifier:** if no anchor strength keeps diversity under the threshold while reward still
+   climbs, the selectivity route stays closed and D-22 stands as the final word.
+
+**Scope, stated before the data.**  One arm, one seed, no B partner, a reduced generation budget
+and ~2 h of allocation.  This is a mechanism test, not a design result.  It cannot establish
+C > DRAKES; it decides only whether a paired three-seed experiment at high selectivity is worth a
+new allocation.  No DRAKES judge will be run on these sequences.
+
+## D-24 — D-23 result: the KL anchor trades collapse for stagnation (2026-12-23 06:40)
+
+All three runs completed and were scored with `screen_judge.py --n 0` + `design_metrics.py`.
+No DRAKES judge was run on these sequences, as pre-registered in D-23.
+
+**Control check passes.** The reduced-budget kl=0 run reproduces the k1 collapse:
+`pairwise_jaccard8_mean` 0.0050 (r2) -> 0.0383 (r3) -> 0.2030 (r4) -> 0.4345 (r5), with
+`exact_duplicate_frac` reaching 0.8224. It collapses one round later than k1 (which was
+already 0.1491 at r3), so the 50k/0.0024 configuration is a slightly milder but valid
+stand-in for 150k/0.0008 at the same kept-set size of 120.
+
+**Primary readout** (`pairwise_jaccard8_mean`, threshold 0.10):
+
+| kl_weight | r2 | r3 | r4 | r5 | exact dups r5 |
+|---|---|---|---|---|---|
+| 0.0  | 0.0050 | 0.0383 | **0.2030** | **0.4345** | 0.8224 |
+| 0.02 | 0.0051 | 0.0212 | **0.6527** | **0.6481** | 0.8944 |
+| 0.2  | 0.0053 | 0.0081 | 0.0087 | 0.0143 | **0.0000** |
+
+kl=0.2 holds diversity at every round and produces no exact duplicates at all.
+Prediction (3) of D-23 is confirmed; prediction (2) is confirmed (0.02 is too weak, and
+in fact collapses harder than the control — within-run noise at this sample size, not a
+reversal worth interpreting).
+
+**Letter of the falsifier vs its purpose.** The D-23 falsifier was written as "if no
+anchor strength keeps diversity under the threshold while reward still climbs". kl=0.2
+satisfies that as written: diversity holds and dev oracle1 rises 0.243 -> 2.533 by r4.
+That criterion was mis-specified. "Reward still climbs" is not the bar; the bar is
+"reaches higher activity at a VALID round than the route we already have". Scored that
+way, by the best round at which `pairwise_jaccard8_mean <= 0.10`:
+
+| route | best valid round | dev oracle1 | jac |
+|---|---|---|---|
+| d15 C 1-in-250, no anchor (3 seeds) | r10/r12/r10 | 6.098 / 5.739 / 4.331, **mean 5.389** | <= 0.049 |
+| d23 kl=0, 1-in-417 | r3 | 4.147 | 0.038 |
+| d23 kl=0.02, 1-in-417 | r3 | 2.986 | 0.021 |
+| d23 kl=0.2, 1-in-417 | r4 | **2.533** | 0.009 |
+| k1 kl=0, 1-in-1250 | r2 | 2.752 | 0.007 |
+
+The anchor that prevents collapse caps the policy's movement so hard that the best valid
+activity is **less than half** what the plain low-selectivity route already reaches, and
+it is falling by r5 (1.551), so more rounds do not recover it. The anchor converts
+collapse into stagnation. It does not rescue the high-selectivity route.
+
+This correction moves the criterion AGAINST a positive claim, which is the safe
+direction; the looser criterion as literally written would have let me report a rescue.
+
+**Target (ii) is closed on four independent directions.** Best DRAKES-judged
+Pred-Activity at a round that passes the pre-registered guards is **C = 4.291 +- 0.631**
+(d15, reported round 4, three seeds) against DRAKES' published 5.560.
+
+1. Low selectivity (d15): valid, but guards cap the usable round at 4; judged C 4.291.
+2. More rounds (D-19): B converges to the same scorer optimum and C-B decays to zero.
+3. High selectivity (D-22): collapse, up to 98.3% exact duplicates.
+4. High selectivity + KL anchor (D-24, here): no collapse, but activity stalls at 2.533.
+
+The trade-off is structural to best-of-N distillation on a 100M autoregressive model:
+the kept set is the only thing carrying reward information, and it must be both small
+enough to be selective and large enough to constrain fine-tuning. No setting of the
+knobs tested satisfies both. Target (ii) is NOT achieved and is not reachable by this
+design method. Target (i), C > B, stands: pooled +0.308 activity (16/18, p = 0.002)
+and +7.26 accessibility points (15/18, p = 0.011) over six configurations.
+
+No further runs are launched on this question.
