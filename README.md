@@ -289,6 +289,22 @@ set is the only carrier of reward information, and it has to be simultaneously s
 selective and large enough to constrain fine-tuning. No setting tested satisfies both. Target (i),
 C > B, is unaffected and stands.
 
+Two further directions were then checked against data already on disk, with no new compute.
+**Selectivity is monotone the wrong way** — best activity at a round still passing the diversity
+safeguard is 5.389 at 1-in-250, 4.147 at 1-in-417 and 2.752 at 1-in-1250, so there is no unexplored
+optimum past the setting `d15` already used. And **selection without any distillation cannot reach
+the target either**: the top 1000 of ~150,000 round-0 samples, before a single gradient step, sits
+at 3.6–4.0 activity against a target of 5.560 (C is highest on seed 0 at 3.951, mildly favourable
+to JEPA, but nowhere near the level). Reaching 5.560 by selection alone would need a tail orders of
+magnitude further out.
+
+Five directions are now closed — more rounds, higher selectivity, higher selectivity with an
+anchor, selectivity as a continuous knob, and selection with no distillation — and the cause is
+identified rather than observed: distillation against a fixed scorer converges to that scorer's
+optimum from any starting point, so a better starting model buys **fewer rounds to a given
+activity, not a higher ceiling**. Escaping that needs a different optimiser, not a different
+setting of this one.
+
 #### A disclosure
 
 The success criterion for this round was narrowed to "beat CPT, and beat the published DRAKES

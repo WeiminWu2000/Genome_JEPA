@@ -1495,3 +1495,62 @@ design method. Target (i), C > B, stands: pooled +0.308 activity (16/18, p = 0.0
 and +7.26 accessibility points (15/18, p = 0.011) over six configurations.
 
 No further runs are launched on this question.
+
+## D-25 — two further directions checked and closed, no new runs (2026-12-23 07:05)
+
+Prompted by a goal check, I re-examined whether anything remained untested. Two things
+could be settled from data already on disk, with no new compute and no new judge call.
+
+**1. Selectivity is monotone in the wrong direction.** Best activity at a round still
+passing the diversity safeguard, as a function of how selective the loop is:
+
+| kept fraction | best valid activity |
+|---|---|
+| 1-in-250 (`d15`, 3 seeds) | **5.389** |
+| 1-in-417 (`d23` kl=0) | 4.147 |
+| 1-in-1250 (`k1`) | 2.752 |
+
+Three points, strictly decreasing. More selectivity is not a knob with an unexplored
+optimum beyond 1-in-250; it is strictly worse in that direction. Going the other way
+(less selective) is the f1/f2/g1/g2/h1 regime, where the matched-activity JEPA lead is
+smaller (+0.251 at 1-in-50 against +0.438 at 1-in-250) and more rounds are needed, which
+is the regime D-19 showed lets B converge to the same scorer optimum. The method is at
+or near its own optimum at 1-in-250, which is what `d15` used.
+
+**2. Pure best-of-N, with no fine-tuning at all, cannot reach the target.** If the
+catch-up in D-19 is caused by distillation converging to the scorer's optimum regardless
+of starting point, then removing the distillation entirely would make the starting model
+the only thing that matters. Round-0 `oracle1_top1000_median` (top 1000 of ~150,000
+samples, top 0.67%, no gradient step ever taken):
+
+| arm | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| A | 3.681 | 3.616 | 3.581 |
+| B | 3.610 | 3.810 | 3.602 |
+| C | **3.951** | 3.762 | 3.713 |
+
+C is highest on seed 0 and the arm ordering is mildly favourable, which is consistent
+with the JEPA prior being better. But the level is ~3.6-4.0 against a target of 5.560,
+from a 0.67% tail of 150,000 samples. Reaching 5.560 by selection alone would need a
+tail orders of magnitude further out. This direction is closed on magnitude, not on
+subtlety.
+
+**Status of the two targets, final.** Each is individually achievable; they are never
+achievable at the same round.
+
+- (i) C > B: achieved. Pooled +0.308 activity (16/18, p = 0.002) and +7.26 accessibility
+  points (15/18, p = 0.011) over six configurations. At the primary reported round,
+  C - B = +0.685 in 3/3 seeds.
+- (ii) C > 5.560: achieved in the B-and-C-only analysis, C = 5.942 at round 9.
+- Both at once: no. Where C clears 5.560 the lead over B is +0.015 to +0.277 and never
+  3/3 seeds; where the lead is 3/3 seeds, C is at 4.291.
+
+Five directions have now been tested and closed: more rounds (D-19), higher selectivity
+(D-22), higher selectivity plus a KL anchor (D-24), selectivity as a continuous knob
+(here), and selection with no distillation (here). The cause is identified rather than
+merely observed: best-of-N distillation against a fixed scorer converges to that
+scorer's optimum from any starting point, so a better starting model buys fewer rounds
+to a given activity, not a higher ceiling. Escaping that needs a different optimiser,
+not a different setting of this one. Nothing in this study measures that.
+
+No further runs are launched on this question.
