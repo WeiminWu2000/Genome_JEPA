@@ -1667,3 +1667,28 @@ to **7.6 GPU-hours per run**, and from 71 to **46 GPU-hours** for three paired s
 This does not unblock the run inside the current allocation (17 minutes left against a
 76-minute round), and no result in the study changes, since the sampler output is
 unchanged. It makes the pre-registered experiment a third cheaper for whoever runs it.
+
+## D-28 — the D-26 launcher is smoke-tested and ready (2026-12-23 07:15)
+
+The next allocation starts 2026-12-26, so D-26 cannot run now. Rather than hand over an
+untested script, I ran `scripts/design_loop_wide.sh` end to end at a shrunk generation
+pool, with the kept-set size and epoch count held at the real values.
+
+Config: `rounds=1 n_gen=20000 top_frac=0.03 round_epochs=5 gen_bs=3000`, DRAKES-ft scorer,
+warm-started from `d15_C_s0/adapted.pt`, writing to a throwaway directory.
+
+Result: exit 0, all phases reached. `{'phase': 'select', 'n_pool': 19996, 'n_keep': 600}`
+confirms the kept-set arithmetic; fine-tuning ran 25 steps at 13.7 GB peak; generation
+produced 20,000 sequences with `valid_frac` 0.9991. The throwaway run directory (916 MB)
+was deleted; `logs/smoke_wide.log` is kept as evidence.
+
+This also exercises the D-27 sampler patch inside the real `design.py` path, not just the
+benchmark: **159 sequences/s in production**, against 98 before the patch.
+
+**Final cost for D-26 at production throughput:** 78.7 min per round, **7.9 GPU-hours per
+run**, **47 GPU-hours for three paired seeds**, 13.7 GB peak so two runs share one 80 GB
+card. Launch with `GPU=<i> bash scripts/design_loop_wide.sh C 0` and `... B 0` in
+parallel; about 13 h wall-clock per paired seed.
+
+Nothing else blocks it. The allocation ends at 07:35 today with 20 minutes left against a
+79-minute round, and the next one starts 2026-12-26.

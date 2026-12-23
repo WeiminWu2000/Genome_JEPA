@@ -332,9 +332,11 @@ falsifiers, and **not run: the allocation ended**. Cost is measured, not guessed
 sampler for this estimate turned up a real inefficiency — it synchronised GPU to CPU once per live
 sequence per token instead of once per step — and fixing it gives a **bit-identical** 1.68×
 speed-up (98 → 165 sequences/s; verified identical at four batch sizes and again in situ, so no
-result in the study changes). That puts a 750,000 pool at **75.8 min per round, 7.6 GPU-hours per
-run, 46 GPU-hours for three paired seeds**, at 10.9 GB peak so the runs share a card. Target (ii)
-is **unresolved**, not closed.
+result in the study changes). At production throughput measured inside `design.py` (159 seq/s), a
+750,000 pool is **78.7 min per round, 7.9 GPU-hours per run, 47 GPU-hours for three paired
+seeds**, 13.7 GB peak so two runs share one 80 GB card. The launcher has been smoke-tested end to
+end at a shrunk pool — exit 0, kept-set arithmetic confirmed at 600, all phases reached — so it is
+ready to run as-is. Target (ii) is **unresolved**, not closed.
 
 What *is* established is the mechanism behind the catch-up: distillation against a fixed scorer
 converges to that scorer's optimum from any starting point, so a better starting model buys
