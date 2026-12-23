@@ -1616,9 +1616,21 @@ Either outcome is reportable and settles the question. A result counts only if t
 DRAKES judge, run once at the guard-determined round, shows C > 5.560 **and** C > B
 across paired seeds.
 
-**Not run: out of compute.** 750,000 sequences per round is about 100 minutes of
-generation; six rounds is roughly 10 GPU-hours per run, about 11 hours wall-clock for a
-B/C pair on two GPUs, and three paired seeds would be about 33 GPU-hours. The current
-allocation has 49 minutes left, so starting it would only produce a run killed mid-round.
-The launcher is `scripts/design_loop_wide.sh`, ready to submit. This is a real blocker,
-not a conclusion: target (ii) is **unresolved**, not closed.
+**Not run: out of compute.** Cost measured, not estimated. Per-round wall time from the
+round-file timestamps is 8.8 min at a 50,000 pool and 24.5 min at 150,000, a linear fit
+of 0.157 min per 1,000 sequences plus ~1 min fixed. So a 750,000 pool is **118.7 min per
+round**, **11.9 GPU-hours** for six rounds, ~12 h wall-clock for a B/C pair on two GPUs,
+and **71 GPU-hours** for three paired seeds.
+
+Peak memory is 8.7 GB, so these runs fit alongside other work on an 80 GB card and do
+not need exclusive GPUs. The current allocation has 47 minutes left, so starting one
+would only produce a run killed mid-round, with no usable checkpoint.
+
+The launcher is `scripts/design_loop_wide.sh`, ready to submit:
+`GPU=<i> bash scripts/design_loop_wide.sh <arm> <seed>`. This is a real blocker, not a
+conclusion: target (ii) is **unresolved**, not closed.
+
+A cheaper partial test, if 71 GPU-hours is not available: one paired seed at a 450,000
+pool (1-in-750 selectivity, kept set still 600) costs 71 min/round, 7.1 GPU-hours per
+run. It sits between `d15` and `k1` on selectivity and would show whether the
+acceleration survives at a safe kept-set size, without settling the three-seed result.

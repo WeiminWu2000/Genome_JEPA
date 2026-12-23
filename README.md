@@ -326,8 +326,11 @@ epochs reach 47.5% by round 3. Nothing implicates selectivity in the collapse.
 So the cell that matters — high selectivity at a kept-set size already known to be safe — was
 never tested. It needs a *larger generation pool*, not a smaller kept set: 750,000 generated,
 600 kept, 5 epochs. That is `scripts/design_loop_wide.sh`, pre-registered in D-26 with both
-falsifiers, and **not run: it is ~10 GPU-hours per run and the allocation ended**. Target (ii)
-is therefore **unresolved**, not closed.
+falsifiers, and **not run: the allocation ended**. Cost is measured, not guessed — per-round wall
+time is 8.8 min at a 50,000 pool and 24.5 min at 150,000, so 750,000 is 118.7 min per round,
+**11.9 GPU-hours per run** and 71 GPU-hours for three paired seeds. Peak memory is 8.7 GB, so the
+runs share a card rather than needing one each. Target (ii) is therefore **unresolved**, not
+closed.
 
 What *is* established is the mechanism behind the catch-up: distillation against a fixed scorer
 converges to that scorer's optimum from any starting point, so a better starting model buys
