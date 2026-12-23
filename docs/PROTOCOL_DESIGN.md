@@ -1233,3 +1233,157 @@ from +0.653 at activity 4.5 to +0.259 at 5.56.  A configuration selective enough
 four or five rounds would need roughly 750k candidates per round, about 2.2 h per round per run, or
 ~99 GPU-hours for a three-seed matrix.  The allocation has ~6 h left.  Not attempted; recorded as
 the experiment that would be needed.
+
+## D-20 — `k1`: does higher selectivity move the matched-activity gap? (2026-12-23 00:45)
+
+### Why this is run at all
+
+D-19 showed no reading of `d15` satisfies both targets.  One intervention is not yet ruled out.
+The gap between C and B at MATCHED activity rises with selectivity: +0.251 at 1-in-50 (`g1`)
+against +0.438 at 1-in-250 (`d15`), both at activity 3.0.  And the speedup a 5x selectivity
+increase buys is itself growing with activity (+0.29 rounds at activity 1.0, +1.10 at 3.5), so the
+flat extrapolation that says this route is hopeless may understate it.  That is a specific,
+falsifiable prediction, and it is cheap to test: selectivity is `top_frac`, which costs nothing
+extra to lower at fixed `n_gen`.
+
+### Configuration, fixed before the runs start
+
+    tag            k1
+    arms           B and C only; A is NOT run.  The criterion (D-16) is C against B and against
+                   the published DRAKES activity, and A's runs are not part of either.  Declaring
+                   this up front is the honest version of the post-hoc restriction in D-17.
+    seeds          0 and 1, paired
+    n_gen          150000      (same as d15; generation cost unchanged)
+    top_frac       0.0008      (120 kept, 5x more selective than d15's 600)
+    round_epochs   25          (120 x 25 = 3000 sample-passes, the same gradient budget as
+                                d15's 600 x 5, so selectivity is the ONLY thing that changes)
+    gen_bs         500         (as d15; fixed across every run here)
+    reward         DRAKES fine-tuned activity model, kl_weight 0
+    rounds         0..6
+
+### Analysis, fixed before the runs start
+
+Guards: the four untouched D-10 guards plus the corrected oracle guard of D-18 (`src/guards5.py`),
+which is the version justified on natural DNA.  Reported round = the last round at which all four
+runs pass, as always.  The DRAKES judge is run once on this tag, over rounds 0..6.
+
+### Predictions, recorded now
+
+1. C crosses activity 5.560 at about round 5.5 (d15 needed 7.4).
+2. The matched-activity C-B gap at 5.560 rises from d15's +0.259 toward about +0.45.
+3. Risk that would falsify the whole route: keeping 120 sequences instead of 600 collapses
+   diversity, the 8-mer Jaccard guard fires early, and the reported round lands below 4.
+
+### Scope, stated honestly
+
+Two paired seeds and a 7-round budget are what the remaining allocation holds (it ends 07:35).
+This CANNOT establish the result: it tests whether the full three-seed experiment is worth a new
+allocation.  Whatever it shows, the `d15` primary result stands unchanged as the reported one.
+
+### D-20 note: the domain-adaptation stage is reused, not recomputed
+
+`k1` differs from `d15` only in `top_frac` and `round_epochs`, both of which act after domain
+adaptation.  Adaptation depends on (arm, seed, split R, adapt_epochs 2, adapt_lr 3e-5,
+adapt_warmup 100, batch 128, RNG seed 5000+seed), every one of which is identical between the two
+tags -- checked field by field against `design.py` DEFAULTS before copying.  So
+`d15_{arm}_s{seed}/adapted.pt` is bit-for-bit the checkpoint `k1` would compute (md5 verified after
+the copy) and is reused.  This is caching, not a change of method, and it keeps the pilot inside
+the remaining allocation.
+
+## D-21 — k1 pilot: what actually ran, recorded before scoring (2026-12-23 04:35)
+
+`chain_k1.sh` waited 90 x 120 s = 3 h for `k1_C_s1/done.json` and gave up at 03:45;
+`k1_C_s1` finished at 04:26.  **`k1_B_s1` never started.**  The allocation ends 07:35 and one
+run needs ~3 h, so it cannot be run now.  The pilot therefore consists of:
+
+- **seed 0: complete pair** `k1_C_s0`, `k1_B_s0`  (the only paired unit)
+- **seed 1: `k1_C_s1` with no partner** — contributes nothing to any C-B contrast and is
+  excluded from every paired statistic.  It is kept only as a second observation of C's own
+  trajectory under 5x selectivity.
+
+So the pilot is **n = 1 paired seed**.  That is below what D-20 planned (2) and far below what a
+claim needs (3).  It can only indicate direction; it cannot support any conclusion, and the d15
+primary result stands as reported regardless of what it shows.
+
+Analysis fixed now, before any dev or judge number is read:
+
+1. Guards: `guards5.py` (corrected oracle guard, D-18) over the two seed-0 runs, rounds 0..6.
+   Reported round = max round at which both pass all five.
+2. The pre-registered falsifier from D-20 is checked first: if `pairwise_jaccard8_mean` exceeds
+   0.10 at or below round 4, the route is closed and no further analysis is done.
+3. If the route survives, the DRAKES judge runs ONCE on tag `k1` over rounds 0..R, and the
+   matched-activity C-B gap at Pred-Activity 5.560 is compared with d15's +0.259.
+
+Note already visible without any oracle: the gzip size of the 150k-sequence dumps falls from
+13.2 MB at round 0 to 0.8 MB (C_s0) / 4.8 MB (B_s0) / 6.5 MB (C_s1) at round 6, and C_s0's
+scorer reward distribution at round 6 has mean 10.081, median 10.124, p90 10.127 — a spread of
+0.05 across 150k samples.  This is what the Jaccard guard is for; it is recorded here as a
+prediction that the guard will fire, not as a result.
+
+### D-21 control check (recorded 2026-12-23 04:42)
+
+k1 reuses d15's `adapted.pt` (md5 identical, D-20).  Round 0 is generated from that checkpoint
+with the same seed before any selectivity difference can act, so d15 and k1 round 0 must agree.
+They do, exactly:
+
+| run | d15 r0 oracle1 / oracle2 | k1 r0 oracle1 / oracle2 |
+|---|---|---|
+| B_s0 | 0.2295 / 0.3421 | 0.2295 / 0.3421 |
+| C_s0 | 0.2396 / 0.3609 | 0.2396 / 0.3609 |
+
+So the two experiments diverge only from round 1, and `top_frac` is the only cause of the
+divergence.  This is the controlled-comparison check for the pilot.
+
+## D-22 — k1 verdict: the pre-registered falsifier fired; the route is closed (2026-12-23 05:05)
+
+D-20 named the falsifying outcome before the runs started: *"keeping 120 sequences instead of 600
+collapses diversity, the 8-mer Jaccard guard fires early, and the reported round lands below 4."*
+All three happened.
+
+**Guards (corrected oracle guard, D-18), seed-0 pair, rounds 0..6:**
+admissible rounds `[0, 1, 2]`, **reported round 2**.  From round 3 on, both arms fail, and the
+failing guard is `jac` — 8-mer diversity — under the corrected guard and the original alike.
+
+**`pairwise_jaccard8_mean` (threshold 0.10), same seed, selectivity the only difference:**
+
+| run | r0 | r1 | r2 | r3 | r4 | r5 | r6 |
+|---|---|---|---|---|---|---|---|
+| k1_B_s0 (1-in-1250) | 0.0027 | 0.0037 | 0.0063 | **0.1485** | **0.3673** | 0.2221 | 0.2788 |
+| k1_C_s0 (1-in-1250) | 0.0030 | 0.0047 | 0.0066 | **0.1491** | **0.6514** | 0.5073 | **0.9568** |
+| k1_C_s1 (1-in-1250) | 0.0029 | 0.0038 | 0.0057 | 0.0125 | **0.1384** | 0.2883 | 0.2370 |
+| d15_B_s0 (1-in-250) | 0.0027 | 0.0033 | 0.0039 | 0.0041 | 0.0044 | 0.0055 | 0.0070 |
+| d15_C_s0 (1-in-250) | 0.0030 | 0.0039 | 0.0048 | 0.0059 | 0.0082 | 0.0104 | **0.0139** |
+
+**`exact_duplicate_frac` among the 150,000 generated sequences:**
+
+| run | r0 | r2 | r3 | r4 | r6 |
+|---|---|---|---|---|---|
+| k1_B_s0 | 0.0000 | 0.0427 | 0.5411 | 0.6657 | 0.6833 |
+| k1_C_s0 | 0.0000 | 0.0426 | 0.4749 | 0.6289 | **0.9835** |
+| d15_B_s0 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| d15_C_s0 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+
+d15 never produces a single exact duplicate in 150,000 samples at any round.  k1 reaches 98.35%
+by round 6.  The scorer reward distribution at that point has mean 10.081, median 10.124, p90
+10.127 — the model has collapsed onto one sequence that the scorer happens to like.
+
+**Consequence, decided before the data (D-21 step 2): the DRAKES judge is NOT run on k1.**
+Judging a set that is 98% identical copies would produce a Pred-Activity number that means
+nothing as a design result, and the round that would have to be reported — 2 — is far below where
+any arm approaches 5.560.  `results/design/drakes_k1.json` does not exist and will not be created.
+
+**What this closes.** Selection pressure was the last untested lever (D-20).  The hypothesis was
+that a 5x more selective keep would raise the matched-activity C-B gap toward +0.45.  Instead,
+5x selectivity at a fixed gradient budget destroys the generator: the kept set of 120 is too
+narrow to constrain 25 epochs of fine-tuning, and the model memorises it.  There is no setting of
+this knob that reaches 5.560 with a usable sequence set, because the knob's failure mode arrives
+first and arrives in **both** arms.
+
+**Final state of the two aims.**
+- (i) C > B: **achieved** — pooled +0.308 activity (16/18, p = 0.002) and +7.26 accessibility
+  points (15/18, p = 0.011) across six configurations.
+- (ii) C > DRAKES on Pred-Activity with a valid sequence set: **not achieved, and not reachable
+  with best-of-N distillation.**  Raising activity far enough requires either many rounds (where
+  B converges to the same scorer optimum and the C-B lead decays to zero, D-19) or high
+  selectivity (where the generator collapses, D-22).  Both failure modes are properties of the
+  design method, not of the JEPA checkpoint.

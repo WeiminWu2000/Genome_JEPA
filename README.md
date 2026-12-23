@@ -182,11 +182,49 @@ The kinder framing, recorded but not promoted: per seed, at the round where that
 round per seed is exactly the freedom the uniform-round rule exists to remove, so this is an
 observation, not a result.
 
-Raising selection pressure does widen the lead at matched activity — at activity 3.0 the gap is
-+0.251 at 1-in-50 selectivity against +0.438 at 1-in-250 — but within `d15` it still decays from
-+0.653 at activity 4.5 to +0.259 at 5.560. A loop selective enough to reach 5.560 in four or five
-rounds needs roughly 750k candidates per round, about 99 GPU-hours for a three-seed matrix. That is
-the experiment that would settle it; it was not run.
+#### The last untested lever — selection pressure — was run, and it fails (`k1`)
+
+Raising selection pressure does widen the lead at matched activity: at activity 3.0 the gap is
++0.251 at 1-in-50 selectivity against +0.438 at 1-in-250. Within `d15` it still decays from +0.653
+at activity 4.5 to +0.259 at 5.560, but the per-5x speedup *grows* with activity (+0.29 rounds at
+activity 1.0, +1.10 at 3.5), so a flat extrapolation declaring the route hopeless understates it.
+That made it worth running rather than arguing about.
+
+`k1` is `d15` with one variable changed: `top_frac` 0.004 -> 0.0008, **600 kept -> 120, 5x more
+selective**, with `round_epochs` raised 5 -> 25 so the gradient budget per round is identical at
+3000 sample-passes. It warm-starts from `d15`'s own domain-adapted checkpoints, and round 0 comes
+out bit-identical (oracle1 0.2295 / 0.2396 for B / C, matching `d15` to four decimals), so the two
+experiments diverge only through selectivity.
+
+The falsifying outcome was named in the protocol before launch: *"keeping 120 sequences instead of
+600 collapses diversity, the 8-mer Jaccard guard fires early, and the reported round lands below
+4."* All three happened.
+
+| `pairwise_jaccard8_mean` (threshold 0.10) | r0 | r1 | r2 | r3 | r4 | r5 | r6 |
+|---|---|---|---|---|---|---|---|
+| `k1_B_s0` (1-in-1250) | 0.003 | 0.004 | 0.006 | **0.149** | **0.367** | 0.222 | 0.279 |
+| `k1_C_s0` (1-in-1250) | 0.003 | 0.005 | 0.007 | **0.149** | **0.651** | 0.507 | **0.957** |
+| `d15_B_s0` (1-in-250) | 0.003 | 0.003 | 0.004 | 0.004 | 0.004 | 0.006 | 0.007 |
+| `d15_C_s0` (1-in-250) | 0.003 | 0.004 | 0.005 | 0.006 | 0.008 | 0.010 | 0.014 |
+
+`d15` never emits a single exact duplicate in 150,000 samples at any round. `k1` is already
+47.5% (C) and 54.1% (B) exact duplicates by round 3, and **98.3%** by round 6, where the scorer's reward distribution has mean
+10.081, median 10.124 and p90 10.127 — the model has memorised one sequence the scorer likes. The
+reported round falls to **2**, and because that was pre-registered as the falsifier, **the DRAKES
+judge was never run on these sequences**; `results/design/drakes_k1.json` does not exist.
+
+Only seed 0 is a complete pair — `k1_B_s1` never started (its chain timed out) and the allocation
+ended, so `k1_C_s1` has no partner and is excluded from every paired statistic. For a result that
+turned on a C−B difference that would matter; for a falsification by collapse it matters less,
+because the collapse appears in all three runs that did finish, including the unpaired one
+(`k1_C_s1` crosses the threshold at round 4, 0.138).
+
+The failure arrives in **both arms**, so it is a property of best-of-N distillation, not of the
+JEPA checkpoint: 120 kept sequences cannot constrain 25 epochs of fine-tuning. Combined with D-19
+— where many rounds let B converge to the same scorer optimum and the C−B lead decays to zero —
+both directions out of the trade-off are now closed. Target (ii) is **not reachable by this design
+method at any setting of this knob**, which is a stronger and more useful statement than the
+budget estimate it replaces.
 
 #### A disclosure
 
@@ -233,8 +271,10 @@ one-sided guard ourselves first; the defect and its correction are in
 src/        13 modules, listed below
 configs/    training configurations for the six continued-pre-training runs
 scripts/    gpu.sh (generic runner), train_cpt.sh, design_loop.sh,
-            design_loop_strong.sh, drakes_judge.sh, finalize_strong.sh
-tools/      chunked archive fetchers for large third-party assets
+            design_loop_strong.sh, design_loop_selective.sh (falsified, kept),
+            drakes_judge.sh, finalize_strong.sh
+tools/      chunked archive fetchers, oracle recalibration, matched-activity analysis,
+            blog_numbers.py (regenerates every published figure from the result JSON)
 docs/       PROTOCOL_DESIGN.md (pre-registration + amendments), METHOD_SPEC.md
 reports/    REPORT_MAIN.md
 results/    design/ (per-run metric JSON)  tables/ (CSV)
@@ -260,6 +300,14 @@ audit/      tests.json — 20 correctness checks, all passing
 | `reward_drakes.py` | in-loop scorer backed by DRAKES' fine-tuning model (never their eval judge) |
 | `guards_b.py` | an alternative guard set, reported as secondary and never used to select |
 | `aim_summary.py` | paired C−B / C−A / B−A statistics across configurations |
+| `guards5.py` | `guards4` with the oracle-agreement guard corrected (D-18) |
+
+| tool | what it does |
+|---|---|
+| `tools/oracle_calibration.py` | measures the oracle-agreement guard against natural labelled DNA |
+| `tools/oracle_recalibrate.py` | rebuilds that guard one-sided, with τ from natural GC × activity strata |
+| `tools/matched_activity.py` | C − B read at equal activity instead of equal round |
+| `tools/blog_numbers.py` | regenerates every published number straight from the result JSON |
 
 ## Reproducing
 

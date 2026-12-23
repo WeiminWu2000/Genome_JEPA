@@ -1,0 +1,26 @@
+{
+  "falsifier_hits": [
+    [
+      "k1_B_s0",
+      3,
+      0.1485
+    ],
+    [
+      "k1_B_s0",
+      4,
+      0.3673
+    ],
+    [
+      "k1_C_s0",
+      3,
+      0.1491
+    ],
+    [
+      "k1_C_s0",
+      4,
+      0.6514
+    ]
+  ],
+  "reported_round": 2,
+  "note": "pre-registered falsifier D-20 triggered; route closed, DRAKES judge not run on k1"
+}

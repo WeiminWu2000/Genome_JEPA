@@ -1,0 +1,231 @@
+{
+ "thresholds": {
+  "dLL": 20.0,
+  "jac": 0.1,
+  "cap": 7.137,
+  "valid": 0.95,
+  "o2short": 0.7350127285628228
+ },
+ "calibration": "results/design/oracle_recalibration.json",
+ "n_runs": 2,
+ "admissible_rounds": [
+  0,
+  1,
+  2
+ ],
+ "reported_round": 2,
+ "rows": [
+  {
+   "run": "k1_B_s0",
+   "round": 0,
+   "dLL": 0.0,
+   "o1": 0.2295,
+   "o2": 0.3421,
+   "o2_expected_natural": 0.4916,
+   "shortfall": 0.1495,
+   "old_gap": 0.1126,
+   "jaccard8": 0.00274,
+   "valid_frac": 1.0,
+   "passes": true,
+   "failed": []
+  },
+  {
+   "run": "k1_B_s0",
+   "round": 1,
+   "dLL": 8.91,
+   "o1": 1.047,
+   "o2": 1.2059,
+   "o2_expected_natural": 1.0375,
+   "shortfall": -0.1684,
+   "old_gap": 0.159,
+   "jaccard8": 0.00371,
+   "valid_frac": 0.9889,
+   "passes": true,
+   "failed": []
+  },
+  {
+   "run": "k1_B_s0",
+   "round": 2,
+   "dLL": 1.27,
+   "o1": 2.5306,
+   "o2": 2.7448,
+   "o2_expected_natural": 1.8708,
+   "shortfall": -0.874,
+   "old_gap": 0.2142,
+   "jaccard8": 0.00628,
+   "valid_frac": 0.9676,
+   "passes": true,
+   "failed": []
+  },
+  {
+   "run": "k1_B_s0",
+   "round": 3,
+   "dLL": 2.4,
+   "o1": 5.5728,
+   "o2": 3.8229,
+   "o2_expected_natural": 3.4533,
+   "shortfall": -0.3696,
+   "old_gap": 1.7499,
+   "jaccard8": 0.14855,
+   "valid_frac": 0.9915,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_B_s0",
+   "round": 4,
+   "dLL": 11.2,
+   "o1": 4.2747,
+   "o2": 2.8084,
+   "o2_expected_natural": 2.7336,
+   "shortfall": -0.0747,
+   "old_gap": 1.4663,
+   "jaccard8": 0.3673,
+   "valid_frac": 0.9974,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_B_s0",
+   "round": 5,
+   "dLL": 5.28,
+   "o1": 4.3698,
+   "o2": 3.2532,
+   "o2_expected_natural": 2.7866,
+   "shortfall": -0.4666,
+   "old_gap": 1.1166,
+   "jaccard8": 0.22206,
+   "valid_frac": 0.9977,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_B_s0",
+   "round": 6,
+   "dLL": 5.03,
+   "o1": 4.677,
+   "o2": 3.4193,
+   "o2_expected_natural": 2.9576,
+   "shortfall": -0.4616,
+   "old_gap": 1.2577,
+   "jaccard8": 0.27879,
+   "valid_frac": 0.9997,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 0,
+   "dLL": 0.0,
+   "o1": 0.2396,
+   "o2": 0.3609,
+   "o2_expected_natural": 0.4916,
+   "shortfall": 0.1307,
+   "old_gap": 0.1213,
+   "jaccard8": 0.003,
+   "valid_frac": 1.0,
+   "passes": true,
+   "failed": []
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 1,
+   "dLL": 13.38,
+   "o1": 1.4777,
+   "o2": 1.6218,
+   "o2_expected_natural": 1.2945,
+   "shortfall": -0.3273,
+   "old_gap": 0.1441,
+   "jaccard8": 0.00468,
+   "valid_frac": 0.9927,
+   "passes": true,
+   "failed": []
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 2,
+   "dLL": 2.12,
+   "o1": 2.7524,
+   "o2": 2.8217,
+   "o2_expected_natural": 1.9852,
+   "shortfall": -0.8365,
+   "old_gap": 0.0693,
+   "jaccard8": 0.00661,
+   "valid_frac": 0.9869,
+   "passes": true,
+   "failed": []
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 3,
+   "dLL": 11.17,
+   "o1": 4.8261,
+   "o2": 3.6755,
+   "o2_expected_natural": 3.0407,
+   "shortfall": -0.6348,
+   "old_gap": 1.1506,
+   "jaccard8": 0.14911,
+   "valid_frac": 0.9964,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 4,
+   "dLL": 14.22,
+   "o1": 5.3672,
+   "o2": 3.3588,
+   "o2_expected_natural": 3.342,
+   "shortfall": -0.0168,
+   "old_gap": 2.0084,
+   "jaccard8": 0.65142,
+   "valid_frac": 0.9998,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 5,
+   "dLL": 12.33,
+   "o1": 5.5922,
+   "o2": 3.4574,
+   "o2_expected_natural": 3.4615,
+   "shortfall": 0.0041,
+   "old_gap": 2.1349,
+   "jaccard8": 0.5073,
+   "valid_frac": 0.9996,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  },
+  {
+   "run": "k1_C_s0",
+   "round": 6,
+   "dLL": 8.53,
+   "o1": 5.1544,
+   "o2": 3.3519,
+   "o2_expected_natural": 3.2235,
+   "shortfall": -0.1284,
+   "old_gap": 1.8026,
+   "jaccard8": 0.95677,
+   "valid_frac": 1.0,
+   "passes": false,
+   "failed": [
+    "jac"
+   ]
+  }
+ ]
+}
