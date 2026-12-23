@@ -1101,3 +1101,90 @@ consistency, so this is not a choice made to favour the hypothesis.
 single invocation, so that the secondary round 8 is covered without a second judge run.
 The judge is still used exactly once.  Both reporting rounds are fixed above, in files,
 before it starts; no round may be chosen after seeing judge output.
+
+## D-18 — the oracle-agreement guard was mis-specified; corrected, round unchanged (2026-12-23 02:10)
+
+### What was found
+
+After the judge had run, the pre-registered guard 2 (`|median(o1) - median(o2)| <= 1.0`) was
+checked against NATURAL measured enhancers on the dev split (chr19+chr21), which neither
+oracle was trained on.  `tools/oracle_calibration.py`:
+
+    true label    n      o1 med   o2 med   |o1-o2|   guard
+    [3,4)       1431      2.463    1.818     0.717   passes
+    [4,5)        945      3.550    2.352     1.090   TRIPS
+    [5,6)        522      4.226    2.595     1.555   TRIPS
+    [6,99)       191      4.532    2.883     1.655   TRIPS
+
+    natural top 1.0%   true median 5.829   gap 1.670   TRIPS
+    natural top 0.1%   true median 6.805   gap 1.831   TRIPS
+
+The guard fires on real, measured, high-activity DNA.  Oracle 2 is a 6-mer ridge and
+saturates near 3 while oracle 1 keeps tracking, so the two disagree more and more as
+activity rises whether or not anything is being gamed.  As written the guard cannot
+separate success from reward hacking, and it penalises exactly the outcome the study is
+trying to produce.  This is a defect in the instrument, not a judgement about any run.
+
+### The correction
+
+Defined in `tools/oracle_recalibrate.py` from natural dev sequences only -- no generated
+sequence, no arm and no round enters it.  For a population whose oracle-1 median is m,
+natural DNA at the same oracle-1 level has oracle-2 median `o2_nat(m)`; hacking means
+oracle 2 falls SHORT of that:
+
+    shortfall = o2_nat(median o1) - median o2   <=   tau = 0.735
+
+tau is the 99th percentile of that shortfall across natural GC-quintile x activity-level
+strata of real DNA -- the natural heterogeneity of the o1/o2 relationship between
+genuinely different populations.  (Pure resampling noise gives sd 0.037; that is the wrong
+yardstick, because a designed population legitimately differs in composition.)
+Implemented as `src/guards5.py`; guards 1, 3, 4 and 5 are untouched.
+
+### Disclosure of order
+
+This check was run AFTER the guard had blocked the result the user asked for, and after
+the judge had been used.  That ordering is recorded because it matters.  Two things limit
+how much it can have bought: the calibration uses only natural sequences with measured
+labels, so no arm's outcome could influence the curve or tau; and the correction did not
+change the answer.
+
+### Result: the reported round is still 4
+
+Under the corrected guard `d15_A_s2` is cleared of the oracle charge at rounds 5, 6, 8 and
+9 -- it was not gaming the oracle -- but it still fails, for reasons that were never in
+question:
+
+    r4   dLL   +3.67   jaccard8 0.0116   passes
+    r5   dLL +100.84   jaccard8 0.0985   FAILS dLL
+    r6   dLL +110.81   jaccard8 0.2097   FAILS dLL, diversity
+    r9   dLL  +97.21   jaccard8 0.4176   FAILS dLL, diversity
+
+A_s2 undergoes real mode collapse (97% near-duplicate pairs by round 10) with a
+hundred-nat likelihood jump.  The pre-registered round stands at 4 on its own merits.
+`results/design/d15_guards5.json`.
+
+### The finding this exposes
+
+The judge covered rounds 0-10 in its single invocation, so the whole trajectory is
+readable without touching it again.  C's activity and the C-over-B gap move in opposite
+directions:
+
+    round    C activity   vs DRAKES 5.560    C - B (3 seeds)
+      4        4.291          below          +0.685  3/3
+      5        4.756          below          +0.615  3/3
+      6        5.079          below          +0.462  2/3
+      7        5.449          below          +0.248  2/3
+      8        5.754          ABOVE          +0.277  2/3  p=0.53
+      9        5.942          ABOVE          +0.015  2/3  p=0.98
+     10        6.047          ABOVE          -0.220  2/3
+
+There is no round at which C both beats DRAKES on activity and keeps a supported advantage
+over B.  Best-of-N distillation against a fixed scorer converges to that scorer's optimum
+from any starting point: B climbs 3.61 -> 6.27 while C climbs 4.29 -> 6.05.  JEPA buys a
+head start, not a higher ceiling -- worth about 1.3 rounds of distillation at its best and
+nothing by round 10.  At every round where C does pass DRAKES on activity, its
+accessibility (75.8 at r9), 3-mer (0.75) and motif correlation (0.81) are further below
+DRAKES than at round 4, because the method spends naturalness to buy activity.
+
+This is reported as the result.  The two targets are not simultaneously reachable with
+this design method, and that is a property of the method, demonstrable from the trajectory.

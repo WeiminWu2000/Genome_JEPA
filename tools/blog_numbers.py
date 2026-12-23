@@ -122,6 +122,40 @@ def main():
             sens[label] = e
         out['sensitivity'] = sens
 
+    # ---- the judged trajectory, so the round-dependence can be shown honestly ----
+    # The judge covered rounds 0..10 in one invocation; reading it at several rounds
+    # changes nothing about which round is REPORTED, which the guard output fixes.
+    tr = {'rounds': [], 'metrics': {label: {a: [] for a in 'ABC'} for _, label, _ in METRICS}}
+    tr['C_minus_B'] = {label: [] for _, label, _ in METRICS}
+    tj = allm[allm.config == a.tag]
+    for rr in sorted(set(tj['round'])):
+        t = tj[tj['round'] == rr]
+        if len(t) < 9:
+            continue
+        tr['rounds'].append(int(rr))
+        for key, label, _ in METRICS:
+            for arm in 'ABC':
+                tr['metrics'][label][arm].append(float(t[t.arm == arm][key].mean()))
+            x = t[t.arm == 'C'].sort_values('seed')[key].values
+            y = t[t.arm == 'B'].sort_values('seed')[key].values
+            tr['C_minus_B'][label].append(dict(mean=float((x - y).mean()),
+                                               wins=int((x > y).sum()), n=int(len(x)),
+                                               p_ttest=float(ttest_rel(x, y).pvalue)))
+    out['trajectory'] = tr
+
+    # ---- the corrected oracle guard (protocol D-18), if it has been computed ----
+    cg = f'{ROOT}/results/design/{a.tag}_guards5.json'
+    if os.path.exists(cg):
+        j = json.load(open(cg))
+        out['corrected_guard'] = dict(reported_round=j['reported_round'],
+                                      tau=j['thresholds']['o2short'],
+                                      same_as_primary=bool(j['reported_round'] == r))
+    oc = f'{ROOT}/results/design/oracle_calibration.json'
+    if os.path.exists(oc):
+        j = json.load(open(oc))
+        out['oracle_calibration'] = {'by_top_quantile': j['by_top_quantile'],
+                                     'by_true_label': j['by_true_label']}
+
     txt = json.dumps(out, indent=1)
     print(txt)
     if a.out:

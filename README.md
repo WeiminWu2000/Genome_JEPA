@@ -92,15 +92,69 @@ Three findings, kept apart:
 3. **Continued pre-training on its own is harmful** (−0.306 activity against the checkpoint it
    started from, p = 0.001). JEPA restores activity to parity and pushes accessibility past it.
 
-#### The sensitivity analysis we are not reporting as the headline
+#### The safeguard that produced round 4 is mis-specified — and fixing it changes nothing
 
-Dropping the original-checkpoint arm from the safeguard set — it is not part of the C-versus-B claim
-— moves the reported round to 8, where C reaches activity **5.754**, above DRAKES' 5.560. We do not
-report that as the result. The restriction was chosen *after* seeing that a baseline run pinned the
-round, and it does not rescue the claim anyway: at round 8 the JEPA-over-CPT gain falls to +0.277
-(2/3 seeds, p = 0.530) and accessibility, 3-mer and motif correlation all stay below DRAKES. Both
-rounds were written into `docs/PROTOCOL_DESIGN.md` (D-17), with the guard output on disk, before the
-judge was run. The judge was run once, over rounds 0–10, covering both.
+Round 4 is early, so the safeguard was checked against **natural measured enhancers** on a split
+neither validation oracle was trained on (`tools/oracle_calibration.py`):
+
+| natural population | true median | oracle 1 | oracle 2 | guard gap | guard |
+|---|---|---|---|---|---|
+| top 10% | 3.376 | 2.482 | 1.813 | 0.669 | passes |
+| **top 1%** | **5.829** | 4.517 | 2.847 | **1.670** | **TRIPS** |
+| **top 0.1%** | **6.805** | 4.805 | 2.974 | **1.831** | **TRIPS** |
+
+The guard fires on real, measured, high-activity DNA. Oracle 2 is a 6-mer ridge and saturates near 3
+while oracle 1 keeps tracking, so the two drift apart as activity rises whether or not anything is
+being gamed. **As written the guard cannot separate success from reward hacking.**
+
+`tools/oracle_recalibrate.py` rebuilds it from natural sequences only — no generated sequence, no arm,
+no round enters the calibration. The corrected statistic is a one-sided shortfall against what real
+DNA delivers at the same oracle-1 level, with τ = 0.735 set by the natural heterogeneity of that
+relationship across GC-quintile × activity strata. Implemented as `src/guards5.py`; the other four
+guards are untouched.
+
+**The reported round is still 4.** The offending baseline run is cleared of the oracle charge — it was
+not gaming the oracle — but still fails on guards that were never in doubt:
+
+| round | dLL | 8-mer Jaccard | corrected guard |
+|---|---|---|---|
+| 4 | +3.67 | 0.012 | passes |
+| 5 | **+100.84** | 0.099 | fails dLL |
+| 9 | **+97.21** | **0.418** | fails dLL, diversity |
+
+It undergoes real mode collapse — 97% near-duplicate pairs by round 10 — with a hundred-nat likelihood
+jump. This check was run *after* the safeguard blocked the asked-for result, and it did not help.
+Both facts are recorded (D-18).
+
+#### Why "beat CPT" and "beat DRAKES" cannot both be met
+
+The judge covered rounds 0–10 in its single invocation, so the trajectory is readable without using it
+again:
+
+| round | C activity | vs DRAKES 5.560 | C − B (3 seeds) |
+|---|---|---|---|
+| **4** | 4.291 | below | **+0.685, 3/3** |
+| 5 | 4.756 | below | +0.615, 3/3 |
+| 6 | 5.079 | below | +0.462, 2/3 |
+| 7 | 5.449 | below | +0.248, 2/3 |
+| **8** | **5.754** | **above** | +0.277, 2/3, p = 0.53 |
+| 9 | 5.942 | above | +0.015, 2/3, p = 0.98 |
+| 10 | 6.047 | above | −0.220, 2/3 |
+
+**There is no round at which both hold.** Plain CPT climbs 3.61 → 6.27 over the same rounds: best-of-N
+distillation against a fixed scorer converges to that scorer's optimum from any starting point, so the
+baseline catches up. **JEPA buys a head start, not a higher ceiling** — worth about 1.3 rounds of
+distillation at its best, and nothing by round 10.
+
+Extra rounds do not close the DRAKES gap on the other three measures either. Accessibility improves
+from 65.5% to 75.8% and then plateaus, still far short of 91.9. Sequence resemblance goes the other
+way: motif correlation falls 0.889 → 0.813 and 3-mer 0.872 → 0.750. The method buys activity and pays
+in how much the designs still look like DNA.
+
+A post-hoc sensitivity analysis that drops the baseline arm from the safeguard set reports at round 8,
+where C reaches 5.754. It is in `results/design/d15_guards_bc_only.json` and is not the headline: the
+restriction was chosen after seeing that a baseline run pinned the round, and the table above shows it
+does not rescue the claim.
 
 #### A disclosure
 
