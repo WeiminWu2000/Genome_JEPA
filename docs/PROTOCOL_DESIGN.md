@@ -1717,3 +1717,32 @@ instead of 159, so about 95 min per round uncontended rather than 79.
 No round file had been written at either batch size before the switch, so nothing was
 mixed. Round time under contention with the user's jobs is being measured now and will
 decide whether three paired seeds, two, or one fit in this allocation.
+
+## D-30 — how w1's diversity metrics compare across pool sizes (2026-12-24 13:10)
+
+Written while round 1 is still generating, before any w1 diversity number exists.
+
+`w1` generates 750,000 sequences per round; `d15` and `k1` generated 150,000 and `d23`
+50,000. Two of the diversity metrics behave differently under that change, and I checked
+the implementations rather than assuming.
+
+**`pairwise_jaccard8_mean` is sample-size independent.** `gen_metrics.pairwise_jaccard`
+draws a fixed 5,000 random pairs whatever the set size, so it estimates the expected
+8-mer Jaccard between two random sequences from the population. That is a property of
+the distribution, not of how many samples were drawn. **The guarded metric, and hence
+the primary falsifier and the reported-round rule, are unaffected** and compare directly
+across w1, d15, k1 and d23.
+
+**`exact_duplicate_frac` is not.** It is `1 - len(set(seqs))/len(seqs)`, so drawing five
+times as many samples from the same distribution produces more collisions purely by the
+birthday effect. Comparing w1's 750,000-sample value against d15's 150,000-sample value
+would be biased **against** w1. (The same caveat applies retrospectively to d23's 50,000
+against k1's 150,000, in d23's favour — it does not change the D-24 conclusion, where
+the control reached 0.8224, but it is recorded here.)
+
+**Rule, fixed now:** for w1, `exact_duplicate_frac` is reported on a fixed 150,000-row
+prefix of each round's pool, matching d15 and k1 exactly, with the full-pool value also
+recorded. The guard itself is unchanged, since it keys on `pairwise_jaccard8_mean`.
+
+This is a reading rule for a secondary descriptive metric, chosen before the data, and
+it does not alter the pre-registered falsifiers in D-26.
