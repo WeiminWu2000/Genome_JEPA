@@ -1692,3 +1692,28 @@ parallel; about 13 h wall-clock per paired seed.
 
 Nothing else blocks it. The allocation ends at 07:35 today with 20 minutes left against a
 79-minute round, and the next one starts 2026-12-26.
+
+## D-29 — D-26 launched; one deviation, recorded (2026-12-24 10:15)
+
+A new allocation (qgpu0519, 21h45m, ends 2026-12-25 07:41) made D-26 runnable. Arms B
+and C, seed 0, launched at the pre-registered configuration: `n_gen=750000`,
+`top_frac=0.0008` (600 kept, 1-in-1250), `round_epochs=5`, 6 rounds, DRAKES-ft scorer,
+warm-started from the `d15` adapted checkpoints. Both arms identical except the arm flag.
+
+**Deviation: `gen_bs` 3000 -> 500.** All four GPUs already carry the user's other work
+(46-62 GB of 80 used per card). At `gen_bs=3000` the two runs pushed GPU 3 to 98.3% and
+GPU 1 to 93%, risking an OOM in the user's jobs; `nvidia-smi` reserved memory is 21-29 GB
+against the 13.7 GB of allocated tensors measured in D-28, because the caching allocator
+holds more than peak. Stopped before either run wrote a round file, and relaunched at
+`gen_bs=500` with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, which brings each
+run to ~4 GB during generation and leaves the cards at 62% and 77%.
+
+`gen_bs` is not a scientific parameter — it changes neither the model nor the sampling
+distribution — but it does change the RNG consumption pattern, so the generated sequences
+differ from what `gen_bs=3000` would have produced. Both arms use the same value and the
+same seeds, so the comparison is unaffected. The cost is throughput: roughly 132 seq/s
+instead of 159, so about 95 min per round uncontended rather than 79.
+
+No round file had been written at either batch size before the switch, so nothing was
+mixed. Round time under contention with the user's jobs is being measured now and will
+decide whether three paired seeds, two, or one fit in this allocation.
