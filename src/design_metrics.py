@@ -90,6 +90,10 @@ def main():
     ap.add_argument('--runs', nargs='+', required=True); ap.add_argument('--out', required=True)
     ap.add_argument('--ref_n', type=int, default=5000)
     ap.add_argument('--rounds', nargs='*', type=int, default=None)
+    # D-31: evaluate at most this many valid sequences a round, so pools of different
+    # sizes stay comparable on the size-dependent diagnostics. 0 = all (default; the
+    # path every published number was produced by, unchanged).
+    ap.add_argument('--max_n', type=int, default=0)
     a = ap.parse_args(); t0 = time.time()
     torch.backends.cuda.matmul.allow_tf32 = False
     score = load_scorers()
@@ -126,8 +130,13 @@ def main():
             with gzip.open(gf, 'rt') as f: rows = [json.loads(l) for l in f]
             ok = [x['seq'] for x in rows if x.get('valid') and len(x['seq']) == BP]
             if not ok: continue
+            # valid_frac is a property of the round, not of the scoring subsample, so it is
+            # computed before --max_n truncates. screen_judge had this the wrong way round
+            # until 2026-12-22; do not reintroduce it here.
+            vfrac = len(ok) / len(rows)
+            if a.max_n: ok = ok[:a.max_n]
             st = set_stats(ok, score(ok), ref_spec, ref_sets, idxR, idxP, seed=cfg['seed'])
-            st['valid_frac'] = len(ok) / len(rows)
+            st['valid_frac'] = vfrac
             st['bits_per_base_A'] = bits_per_base(A, ok[:2000], tk)
             rec['rounds'][r] = st
             print(d.name, 'round', r, json.dumps({k: round(v, 4) for k, v in st.items() if isinstance(v, float)}), flush=True)

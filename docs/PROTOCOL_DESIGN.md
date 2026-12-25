@@ -1746,3 +1746,70 @@ recorded. The guard itself is unchanged, since it keys on `pairwise_jaccard8_mea
 
 This is a reading rule for a secondary descriptive metric, chosen before the data, and
 it does not alter the pre-registered falsifiers in D-26.
+
+## D-31 — scoring w1 on a 150,000-sequence prefix, for comparability and cost (2026-12-24 20:15)
+
+`w1` generates 750,000 sequences a round; `d15` and `k1` generated 150,000. Scoring the
+full `w1` pool would cost 5x more GPU and, worse, would make two reported diagnostics
+incomparable with the configurations they are meant to be read against (D-30 already
+fixed this for `exact_duplicate_frac`; `distinct_8mer_frac` has the same problem).
+
+Rule, fixed now, before any oracle number for `w1` has been looked at: score `w1` with
+`screen_judge --n 150000` and `design_metrics --max_n 150000`, i.e. the first 150,000
+valid sequences of each round's pool, matching `d15` and `k1` exactly.
+
+Why this does not touch the guards:
+
+- `pairwise_jaccard8_mean`, the only field the guards read from `design_metrics`, is
+  computed on `seqs[:5000]` inside `set_stats`. A 150,000-prefix and the full pool give
+  the identical number, not merely a comparable one.
+- The other five guards read `screen_judge` fields that are medians, means or fractions
+  (`log_lik_median`, `oracle1_median`, `oracle2_median`, `valid_frac`, reward gap).
+  These are size-independent in expectation, and `valid_frac` is computed before `--n`
+  truncates (fixed 2026-12-22).
+- `n_keep` and the selection inside the loop are untouched: the loop still selects from
+  all 750,000. This rule governs evaluation only.
+
+`design_metrics.py` gains a `--max_n` flag defaulting to 0 (= all sequences), so every
+previously published number is reproduced bit-identically by the default path.
+
+Honest limit: the judged set remains `drakes_eval --n 5000`, a fixed 5,000 prefix, as for
+every other configuration. Nothing here changes what the final judge sees.
+
+## D-32 — extending w1 from 6 rounds to 8, fixed now before round 5 exists (2026-12-24 20:45)
+
+What rounds 0-4 show, with round 5 still generating and unseen:
+
+| config (arm C, seed 0) | kept | selectivity | dev o1 @ r3 | dev o1 @ r4 | jac8 @ r4 |
+|---|---|---|---|---|---|
+| `d15` | 600 | 1-in-250  | 3.411 | 3.902 | 0.0082 |
+| `w1`  | 600 | 1-in-1250 | 3.734 | 4.337 | 0.0098 |
+| `k1`  | 120 | 1-in-1250 | 4.826 | 5.367 | 0.1491 |
+
+The D-26 prediction was that `w1` would track `k1`. It does not: it tracks `d15`, about
+one round ahead. Selectivity at a safe kept size is a real but weak lever (+0.3 to +0.4
+dev activity a round), not the strong one. `k1`'s fast climb came from 25 epochs over 120
+sequences, i.e. memorisation, which is the same mechanism as its collapse.
+
+But plotting diversity against activity rather than against round number shows `d15` and
+`w1` on one curve and `k1` off it: at dev 4.34 `w1` is at jac 0.0098 where `d15` at dev
+4.35 was at 0.0104, while `k1` at dev 4.83 was at 0.1491. On that shared frontier `d15`
+reached dev 5.720 at round 9 with jac 0.0318 — inside the 0.10 guard with room to spare.
+So the diversity guard is not what blocks the climb on this frontier; round budget is.
+
+Change, fixed now: `rounds` 5 -> 7 for both `w1` arms (rounds r0-r7). Nothing else moves —
+same pool, same kept size, same selectivity, same seeds, same guards, same judge.
+`src/design.py` is already resumable (a round with a `gen_r*.gz` is skipped and
+`model_r{N+1}.pt` is loaded), so this is a continuation of the same run, not a new one.
+
+Why this is not round-shopping: the reported round stays the mechanical rule — the largest
+round at which *both* arms pass all five guards — and the DRAKES judge is still run exactly
+once, at whatever round that rule returns. Extending can move that round up but cannot let
+me pick it, and if a late round trips a guard the rule falls back to the last clean one.
+Committed now: whatever the rule returns at the end of round 7 is what gets judged and
+reported, favourable or not. If an arm runs out of allocation before round 7, the rule uses
+the largest round both arms actually have.
+
+Budget: the allocation ends 2026-12-25 07:41. At the observed 95 min a round for C and
+130 for B, C reaches r7 around 00:25 and B around 04:35, leaving time to score, apply the
+guards and run the judge. This remains a single paired seed.
