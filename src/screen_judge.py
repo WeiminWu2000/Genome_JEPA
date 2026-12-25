@@ -56,10 +56,12 @@ def main():
             r = int(gf.stem.split('_r')[1].split('.')[0])
             with gzip.open(gf, 'rt') as f: rows = [json.loads(l) for l in f]
             ok = [x for x in rows if x.get('valid') and len(x['seq']) == 200]
-            # valid_frac is a property of the round, not of the scoring subsample: compute
-            # it before --n truncates.  Previously this was read off the truncated list, so
-            # any run scored with --n < len(rows) reported valid_frac = n/len(rows) and
-            # failed the >= 0.95 guard on every round.
+            # valid_frac is a property of the round, not of the scoring subsample: compute it
+            # before --n truncates.  Before 2026-12-22 this line came after the truncation, so
+            # any run scored with --n < len(rows) reported valid_frac = n/len(rows) and failed
+            # the >= 0.95 guard on every round.  Only d14 was ever scored that way; f1, f2, g1,
+            # g2, h1, p13 and rw2 all used --n 0 and are unaffected (verified from their n and
+            # valid_frac fields).
             vfrac = len(ok) / len(rows)
             if a.n: ok = ok[:a.n]
             if not ok: continue

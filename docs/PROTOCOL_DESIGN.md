@@ -1833,3 +1833,73 @@ too pessimistic by about half a point.
 This is a forecast and nothing else. It does not choose w1's judged round, which stays the
 mechanical guard rule of D-26/D-32, and the w1 judge still runs once at whatever round that
 rule returns. `tools/dev_to_judged.py` reproduces the fit.
+
+## D-34 — w1 guard outcome and the pre-judge state, written before the judge runs (2026-12-25 02:20)
+
+Both arms completed all 8 rounds. Every round passes all five guards for both runs, so the
+mechanical rule of D-26/D-32 returns **reported round = 7**. No round was dropped, so the
+rule exercised no choice at all.
+
+Dev state at the reported round, recorded here before the DRAKES judge is run:
+
+| r | C dev o1 | B dev o1 | C-B | C o1-o2 | C jac8 | C valid |
+|---|---|---|---|---|---|---|
+| 1 | 1.550 | 1.224 | **+0.326** | -0.094 | 0.0038 | 0.9990 |
+| 3 | 3.734 | 3.630 | +0.105 | 0.247 | 0.0061 | 0.9952 |
+| 5 | 4.877 | 4.931 | -0.054 | 0.341 | 0.0161 | 0.9982 |
+| 7 | 5.369 | 5.437 | **-0.068** | 0.557 | 0.0246 | 0.9971 |
+
+**Falsifier 2 of D-26 has triggered.** Its wording was: "diversity holds and activity
+crosses 5.560, but C - B at that round is within noise as it is at d15 round 9 — then the
+catch-up is driven by activity level rather than round count." Diversity held (jac 0.025
+against a 0.10 guard, zero exact duplicates). Projected judged activity at r7 is ~6.3 for
+both arms, well past 5.560. And C - B at r7 is -0.068, i.e. C is marginally *behind* B.
+
+C - B shrinks monotonically as the loop saturates: +0.326, +0.149, +0.105, +0.002, -0.054,
++0.061, -0.068. The JEPA prior gives a real head start that the design loop spends down.
+That is consistent with the six-configuration pooled result (C - B = +0.308, 16/18,
+p = 0.002), which was measured at each configuration's reported round — all of them earlier,
+lower-activity rounds — and with d15 round 9, where C - B was +0.015, p = 0.978.
+
+So the two targets are met at different rounds and not at the same one: C beats B early,
+and the loop beats DRAKES' 5.560 late, with the arms indistinguishable by then.
+
+The judge now runs once over rounds 0..7, both arms, at the settings used for every other
+configuration (`--n 2000 --n_motif 640`). Round 7 is what gets reported, whatever it says.
+
+## D-35 — w1 judged result at the pre-registered round 7 (2026-12-25 02:45)
+
+The DRAKES frozen judges ran once over rounds 0..7, both arms, at the settings every other
+configuration used (`--n 2000 --n_motif 640`). Reported round 7, set by the mechanical rule
+before the judge was run.
+
+| metric | C | B | DRAKES published |
+|---|---|---|---|
+| Pred-Activity (median) | **6.363** | **6.676** | 5.560 |
+| ATAC-Acc (%) | 75.95 | 79.60 | 91.9 |
+| 3-mer Corr | 0.794 | 0.780 | 0.886 |
+| JASPAR Corr | 0.819 | 0.828 | 0.910 |
+
+**Target (ii) is met.** Pred-Activity 6.363 clears DRAKES' 5.560 by 0.80 at a round fixed in
+advance, with every guard passing and zero exact duplicates. The D-33 forecast was 6.332
+against 6.363 measured, so the dev-to-judged map held at the top of its range.
+
+**Target (i) is not established at this round.** C - B = -0.313, i.e. C is behind. That
+single-seed number is uninformative: at d15's matched round 7 the three paired seeds gave
++0.308, +0.869 and -0.433, sd 0.653, and -0.313 sits 1.08 sd from that mean. The gap also
+shrinks with round at d15 exactly as it does here (+0.685 at r4, +0.248 at r7, +0.015 at r9,
+-0.220 at r10) while the seed sd grows (0.52, 0.65, 0.83, 1.04). Convergence of the arms and
+growing seed noise are reproducible properties of the loop, not w1 artefacts.
+
+So the two targets are still not met at one round by one configuration, and now the reason
+is measured rather than guessed: the design loop spends down the prior difference it starts
+from. C > B is a low-activity effect (pooled +0.308, 16/18, p = 0.002, at reported rounds
+that were all earlier); clearing 5.560 is a high-activity effect. They do not overlap.
+
+The naturalness cost is visible along the same rounds: C's 3-mer goes 0.953 (r2) -> 0.794
+(r7) and JASPAR 0.912 -> 0.819 as activity goes 3.005 -> 6.363. At round 2 C's JASPAR 0.912
+is above DRAKES' 0.910, at an activity of 3.0. Neither arm reaches DRAKES on ATAC at any
+round; the maximum seen anywhere in this study is 79.6.
+
+Honest limits: one paired seed; `w1` was not run for arm A; the judged set is 2,000
+sequences a round; and no claim here is about biological function.
