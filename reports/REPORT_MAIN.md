@@ -223,7 +223,44 @@ reaches 96% of theirs and accessibility 86%; 3-mer and JASPAR are below. The com
 like-for-like: they backpropagate reward through a diffusion sampling chain, we do best-of-N
 distillation on an autoregressive model.
 
-### 7.3 Scope
+### 7.3 How far this generalises: the variance is in the checkpoint, not the loop
+
+The table above is one configuration at one round. Pushed harder -- a 750,000-sequence pool, eight
+rounds, judged once -- both arms clear the published DRAKES activity figure: **C 6.363, B 6.676**
+against 5.560. At that round C is *behind* B by 0.313, the opposite sign to §7.
+
+Which of those signs means anything depends on how much a single run varies. Two things vary: the
+design loop's own randomness, and which CPT checkpoint it starts from. Holding the checkpoints
+fixed (`fin_B_s0`, `fin_C_s0`) and rerunning the loop with fresh loop seeds separates them:
+
+| round 8, dev activity | C | B | C − B |
+|---|---|---|---|
+| loop seed 0 | 5.339 | 4.915 | +0.424 |
+| loop seed 3 | 5.225 | 5.064 | +0.161 |
+| loop seed 4 | 4.998 | 4.807 | +0.191 |
+| | | | sd **0.144** |
+
+C − B is positive in all 24 (round 1-8, replicate) cells. Across the three *CPT* seeds at the same
+round the spread is **0.672**, and by round 10 it is **1.869** -- so 95% of the variance in C − B is
+between checkpoints, and it grows without bound as the loop travels while the loop's own
+contribution stays flat.
+
+The six checkpoints are nonetheless indistinguishable by every intrinsic measure (500M, online
+encoder, dev): GUE linear spans 0.0126 across all six, DRAKES Pearson 0.0021, bits/base 0.0068, and
+`fin_C_s2` -- whose gap reaches −2.560 by round 10 -- sits mid-pack on all three. **The design loop
+is a near-deterministic amplifier of checkpoint differences too small to measure directly.** A
+single run is reproducible under reseeding while measuring a property of its one checkpoint.
+
+Scored with the honest in-loop model across all three checkpoints, C − B is positive in **15 of 15**
+cells over rounds 1-5 (mean +0.364, p = 0.10 at n = 3), where the loop is still below DRAKES, and in
+**10 of 15** over rounds 6-10, which spans the crossing at round 8. The §7 result and the DRAKES
+crossing sit two to three rounds apart on one axis, and the variance quadruples over that interval.
+
+So §7's `p = 0.034` is real for that configuration and those three seeds, and it does not extend to
+the high-activity regime: there, which checkpoint was drawn matters more than which objective
+trained it. Protocol amendments D-36 and D-37; `tools/loop_replicates.py`.
+
+### 7.4 Scope
 
 Three seeds, one configuration of the design loop, 100M parameters, one task family. This
 configuration is the one the pre-registered rule (amendment D-5, `docs/PROTOCOL_DESIGN.md`) selected
@@ -236,7 +273,11 @@ uses of the representation.
 1. **Nothing was tested in a cell.** The activity and accessibility figures are model predictions;
    3-mer and JASPAR correlations measure resemblance to real high-activity sequences. None of this is
    biological function.
-2. **Three seeds.** C − B is consistent in sign across all three and small in absolute terms.
+2. **Three seeds, and that is the binding limit.** C − B is consistent in sign across all three
+   here, but §7.3 shows the between-checkpoint spread grows to 1.869 by round 10 while the loop's
+   own spread stays at 0.144. Ranking two pre-training recipes by design-loop output needs far
+   more CPT seeds than three; the checkpoints for more do not exist and would cost a full 500M-token
+   CPT run each.
 3. **One model scale, one task.** 100M parameters, 200 bp HepG2 enhancers. Nothing here supports a
    claim about JEPA in general.
 4. **This is a JEPA-DNA-inspired adaptation**, with four stated departures from the paper (§2).
