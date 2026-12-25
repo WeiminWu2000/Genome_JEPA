@@ -1813,3 +1813,23 @@ the largest round both arms actually have.
 Budget: the allocation ends 2026-12-25 07:41. At the observed 95 min a round for C and
 130 for B, C reaches r7 around 00:25 and B around 04:35, leaving time to score, apply the
 guards and run the judge. This remains a single paired seed.
+
+## D-33 — refitting the dev-to-judged map on all 99 judged d15 points (2026-12-24 21:05)
+
+The projection used so far, `judged = 1.144*dev - 0.229`, was fit at each configuration's
+reported round only, so its support stopped near dev 4.34 and every w1 statement above dev
+4.3 was an extrapolation. The d15 configuration has since been judged at rounds 0-10 for
+all nine runs under D-12, which gives 99 (dev, judged) pairs on the same in-loop scorer
+(`reward_oracle_ft.ckpt`) and the same activity-diversity frontier as w1.
+
+Refit on those 99 points: `judged = 1.238*dev - 0.315`, r = 0.9875, rmse 0.346; restricted
+to dev 3.0-6.5, `1.268*dev - 0.375`, r = 0.9662, rmse 0.312.
+
+DRAKES' published 5.560 therefore sits at **dev oracle1 ~ 4.68-4.75**, not the ~5.06 the
+old slope implied. Of the 11 judged d15 points with dev in 4.5-5.0, 10 are at or above
+5.560. My earlier projection that w1 would land near judged 5.3 used the old slope and was
+too pessimistic by about half a point.
+
+This is a forecast and nothing else. It does not choose w1's judged round, which stays the
+mechanical guard rule of D-26/D-32, and the w1 judge still runs once at whatever round that
+rule returns. `tools/dev_to_judged.py` reproduces the fit.
