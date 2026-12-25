@@ -1903,3 +1903,98 @@ round; the maximum seen anywhere in this study is 79.6.
 
 Honest limits: one paired seed; `w1` was not run for arm A; the judged set is 2,000
 sequences a round; and no claim here is about biological function.
+
+## D-36 — is the high-activity C-B gap loop noise? Three loop replicates (2026-12-25 03:10)
+
+Scanning all 44 multi-seed judged (configuration, round) cells, **none** satisfies
+C > 5.560 and C > B and C > A at once. C - B is positive in 41 of 44, peaks at rounds 3-5
+(+0.4 to +0.7) and decays to +0.277 / +0.015 / -0.220 at d15 rounds 8/9/10 — which are
+exactly the rounds where C's mean first clears 5.560. w1 round 7 adds -0.313 to that set.
+So at the four cells where C clears DRAKES, C - B averages -0.060.
+
+Two readings: the loop genuinely erases the prior difference, or the gap is intact and
+seed noise at high rounds (sd 0.65-1.04) hides it. Adding CPT seeds cannot separate them —
+checkpoints exist only for seeds 0-2 and making more means re-running 500M-token CPT.
+
+What can be separated cheaply is **loop noise from checkpoint noise**. `src/design.py`
+gains `--design_seed`, which varies only the loop's RNG (generation stream and kept-set
+batching) while `--seed` still selects the checkpoint; default None reproduces every
+earlier run bit-identically. Running the *same* d15 B and C checkpoints through the loop
+with different RNG gives replicates in which the two models are literally fixed, so any
+spread in C - B is the loop alone.
+
+Design: `lr3` and `lr4`, arms B and C, checkpoints `fin_{arm}_s0 @500M`, `adapted.pt`
+copied from `d15_{arm}_s0` so stage 1 is byte-identical, d15's configuration otherwise
+unchanged (n_gen 150,000, top_frac 0.004, round_epochs 5, DRAKES-ft scorer), rounds 0-8.
+With the existing `d15_*_s0` these are three loop replicates on one pair of models.
+
+Prediction, fixed now: if the loop erases the difference, C - B at round 8 is near zero in
+all three replicates with small spread. If instead the three replicates scatter with sd
+comparable to the 0.65 seen across CPT seeds, then the high-activity measurements -- w1's
+-0.313 included -- are noise-dominated and neither sign means anything at one replicate.
+
+Judged once over rounds 0-8 after the guards fix the round, as always. Hard stop 07:00 for
+the allocation; whatever rounds exist by then are what get analysed, and the shortfall is
+reported rather than papered over.
+
+## D-37 — outcome of the D-36 loop-replicate diagnostic (2026-12-25 05:30, before the judge ran)
+
+D-36 offered two outcomes. **Neither happened.** Recording that plainly, with the
+third outcome, before the DRAKES judges are touched on these runs.
+
+D-36 said: "if the loop erases the difference, C - B at round 8 is near zero in all
+three replicates with small spread. If instead the three replicates scatter with sd
+comparable to the 0.65 seen across CPT seeds, then the high-activity measurements --
+w1's -0.313 included -- are noise-dominated."
+
+Measured, dev oracle1 median, round 8:
+
+                       C        B      C-B
+  loop seed 0       5.339    4.915   +0.424
+  loop seed 3       5.225    5.064   +0.161
+  loop seed 4       4.998    4.807   +0.191
+  mean              5.187    4.929   +0.259   sd 0.144
+
+The spread IS small (sd 0.144, not 0.65), but the mean is NOT near zero: C - B is
+positive in all three, and positive in all 24 (round 1-8, replicate) cells. So the
+loop does not erase the difference and the loop is not the noise source.
+
+Against the CPT-seed spread at the same round: sd 0.672, i.e. 4.7x larger. Per-round:
+
+  round          1     2     3     4     5     6     7     8     9    10
+  sd loop     0.057 0.123 0.148 0.260 0.239 0.227 0.181 0.144   --    --
+  sd CPT      0.208 0.223 0.177 0.285 0.288 0.440 0.524 0.672 1.111 1.869
+
+Loop variance is flat; CPT variance grows without bound. Variance decomposition at
+round 8: between-checkpoint sd = sqrt(0.672^2 - 0.144^2) = 0.657, so ~95% of the
+variance in C - B is between checkpoints, ~5% is the loop.
+
+**What makes this worth recording**: the three C checkpoints and three B checkpoints
+are indistinguishable by every intrinsic measure we have (500M, online encoder, dev):
+
+  run          GUE lin   DRAKES r   bits/base
+  fin_B_s0      0.5571    0.5712     1.8035
+  fin_B_s1      0.5565    0.5714     1.8035
+  fin_B_s2      0.5487    0.5721     1.8036
+  fin_C_s0      0.5546    0.5731     1.8087
+  fin_C_s1      0.5612    0.5733     1.8103
+  fin_C_s2      0.5526    0.5719     1.8096
+
+Total range across all six: GUE 0.0125, DRAKES Pearson 0.0021, bits/base 0.0068.
+fin_C_s2 is not an outlier on any of them -- it sits mid-pack. Yet seed 2 is the one
+whose C - B reaches -2.560 by round 10 while seeds 0 and 1 reach +0.847 and +0.475.
+
+So the design loop is a near-deterministic amplifier (loop sd 0.144) of checkpoint
+differences too small to measure directly. A single design-loop run looks highly
+reproducible -- rerun it with a new loop seed and you get the same answer -- while the
+quantity it measures is a property of that one checkpoint, not of the training recipe.
+
+**Consequence for the research question, stated before the judge runs**: C - B in the
+design loop cannot be attributed to JEPA at n=3 CPT seeds. The mean is +0.274 with
+SE 0.388 at round 8 (t=0.71), and the sign flips by round 9. This is consistent with
+the intrinsic measurements, where JEPA's effect on representations (GUE C-B of -0.0025,
++0.0048, +0.0040 across seeds) is itself smaller than the seed-to-seed spread.
+
+Still to do as pre-registered: design_metrics for the 8-mer guard, guards4 to fix the
+reported round, then drakes_eval once over rounds 0-8. The judged numbers do not
+change the variance argument above, which is settled on dev.

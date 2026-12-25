@@ -29,8 +29,8 @@ DEFAULTS = dict(
     # design rounds
     rounds=3, n_gen=30_000, top_frac=0.10, temperature=1.0, target_bp=200,
     round_epochs=5, round_lr=2e-5, round_warmup=20, reward_path='models/reward.pt',
-    reward_backend='own',          # 'own' = reward.py / reward2.py; 'drakes' = DRAKES fine-tuning model
     # in-loop scorer: 'own' = our CNN trained on split R; 'drakes' = DRAKES' published fine-tuning reward model
+    reward_backend='own',
     # KL anchor to the round-0 (adapted) policy during the distillation rounds; 0.0 reproduces rounds 2-3
     kl_weight=0.0,
     # shared
@@ -38,8 +38,13 @@ DEFAULTS = dict(
 )
 
 
-def load_generator(arm, seed, device='cuda'):
+def load_generator(arm, seed, device='cuda', ckpt=None):
     m = load_base(torch.float32, device)
+    if ckpt is not None:                      # explicit checkpoint overrides the A/B/C mapping
+        src = str(ckpt)
+        sd = torch.load(src, map_location='cpu', weights_only=True)['online']
+        m.load_state_dict({k: v.float() for k, v in sd.items()}, strict=True)
+        return m, src
     if arm == 'A':
         src = 'A'
     else:
@@ -102,7 +107,14 @@ def finetune(model, x, L, cfg, epochs, lr, warmup, seed, tag, log, ref=None, kl_
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--arm', required=True, choices=['A', 'B', 'C'])
+    ap.add_argument('--ckpt', default=None,
+                    help='explicit generator checkpoint; overrides the A/B/C mapping. --arm still '
+                         'labels the run and seeds every stochastic choice identically.')
     ap.add_argument('--seed', type=int, required=True)
+    # D-36: vary only the design loop's RNG (generation order, kept-set batching) while
+    # keeping --seed's checkpoint. Default None = use --seed, so every earlier run is
+    # reproduced bit-identically by the default path.
+    ap.add_argument('--design_seed', type=int, default=None)
     ap.add_argument('--out', required=True)
     ap.add_argument('--set', nargs='*', default=[])
     a = ap.parse_args()
@@ -115,17 +127,18 @@ def main():
         logf.write(json.dumps(r) + '\n'); logf.flush(); print(r, flush=True)
 
     torch.backends.cuda.matmul.allow_tf32 = False
-    torch.manual_seed(1000 * a.seed + 7); np.random.seed(1000 * a.seed + 7)
+    ds = a.seed if a.design_seed is None else a.design_seed
+    torch.manual_seed(1000 * ds + 7); np.random.seed(1000 * ds + 7)
     tk = Tokenizer.from_file(str(BASE / 'tokenizer.json'))
 
-    model, src = load_generator(a.arm, a.seed)
-    json_dump(dict(arm=a.arm, seed=a.seed, source=src, **cfg), d / 'config.json')
+    model, src = load_generator(a.arm, a.seed, ckpt=a.ckpt)
+    json_dump(dict(arm=a.arm, seed=a.seed, design_seed=ds, source=src, **cfg), d / 'config.json')
 
     # fixed reward model (the only scorer this script may use)
     if cfg['reward_backend'] == 'drakes':
         from reward_drakes import load_reward_drakes as load_reward
     elif cfg['reward_backend'] == 'own':
-        from reward2 import load_reward          # handles both a single CNN and the ensemble
+        from reward2 import load_reward
     else:
         raise SystemExit(f"unknown reward_backend {cfg['reward_backend']!r}")
     rw_fn, rw_kind = load_reward(ROOT / cfg['reward_path'])
@@ -145,7 +158,7 @@ def main():
         R = np.load(DATA / 'design_R.npz')
         x, L = torch.as_tensor(R['x'].astype(np.int64)), torch.as_tensor(R['L'].astype(np.int64))
         log(dict(phase='adapt', status='start', n=len(L), mean_tokens=float(L.float().mean())))
-        info = finetune(model, x, L, cfg, cfg['adapt_epochs'], cfg['adapt_lr'], cfg['adapt_warmup'], 5000 + a.seed, 'adapt', log)
+        info = finetune(model, x, L, cfg, cfg['adapt_epochs'], cfg['adapt_lr'], cfg['adapt_warmup'], 5000 + ds, 'adapt', log)
         torch.save(model.state_dict(), ad); json_dump(info, d / 'adapt_info.json')
 
     # ---------------- reference policy for the KL anchor (frozen round-0 / adapted model)
@@ -160,7 +173,7 @@ def main():
     for r in range(cfg['rounds'] + 1):
         gf = d / f'gen_r{r}.jsonl.gz'
         if not gf.exists():
-            rows, cost = sample(model, cfg['n_gen'], 10_000 * a.seed + r, cfg['target_bp'], bs=cfg['gen_bs'],
+            rows, cost = sample(model, cfg['n_gen'], 10_000 * ds + r, cfg['target_bp'], bs=cfg['gen_bs'],
                                 max_tokens=160, temperature=cfg['temperature'])
             ok = [x for x in rows if x['valid'] and len(x['seq']) == cfg['target_bp']]
             sc = score([x['seq'] for x in ok]) if ok else np.zeros(0)
@@ -185,7 +198,7 @@ def main():
                  kept_reward_mean=float(np.mean([x['reward'] for x in keep])),
                  kept_reward_min=float(min(x['reward'] for x in keep))))
         x, L = encode_seqs(tk, [z['seq'] for z in keep])
-        finetune(model, x, L, cfg, cfg['round_epochs'], cfg['round_lr'], cfg['round_warmup'], 6000 + 10 * a.seed + r,
+        finetune(model, x, L, cfg, cfg['round_epochs'], cfg['round_lr'], cfg['round_warmup'], 6000 + 10 * ds + r,
                  f'ft_r{r+1}', log, ref=ref, kl_w=cfg['kl_weight'])
         torch.save(model.state_dict(), mf)
     json_dump(dict(done=True, time=time.strftime('%Y-%m-%dT%H:%M:%S')), d / 'done.json')
